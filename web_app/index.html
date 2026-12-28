@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="emerald" data-mode="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aavaas AI — AI House Plan (Naksha), 3D &amp; Cost Estimator | ARD Corp</title>
+  <meta name="description" content="Generate Vastu-aware 2D house plans (naksha), front elevation, interactive 3D models, BOQ material quantities, and live 2026 India construction cost estimates in 6 languages. Developed by ARD Corp." />
+  <meta name="theme-color" content="#0f6e5b" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f6e5b'/%3E%3Cpath d='M12 31L32 14l20 17v19a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3V31z' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M26 53V36h12v17' fill='none' stroke='%23d7f3e8' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/design-system.css?v=2" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ── Desktop Sidebar ── -->
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5Z"/>
+            <path d="M9.5 21.5V14h5v7.5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title" data-i18n="appName">Aavaas AI</div>
+          <div class="brand-sub">by ARD Corp · 2026</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-nav="design" id="nav-design">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span data-i18n="navDesign">Design Brief</span>
+        </button>
+        <button class="nav-item" data-nav="studio" id="nav-studio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 3v9"/><path d="M12 16h9"/></svg>
+          <span data-i18n="navStudio">Blueprint Studio</span>
+          <span class="nav-badge" id="nav-floor-badge">G+1</span>
+        </button>
+        <button class="nav-item" data-nav="cost" id="nav-cost">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3a4 4 0 0 0 0-8"/></svg>
+          <span data-i18n="navCost">Cost &amp; BOQ</span>
+        </button>
+        <button class="nav-item" data-nav="vastu" id="nav-vastu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          <span data-i18n="navVastu">Vastu &amp; AI</span>
+          <span class="nav-badge" id="nav-vastu-badge">88</span>
+        </button>
+        <button class="nav-item" data-nav="vault" id="nav-vault">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span data-i18n="navVault">Saved Plans</span>
+          <span class="nav-badge" id="nav-vault-count">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-secondary btn-sm" id="btn-sidebar-export" style="width:100%">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span data-i18n="exportBtn">Export</span>
+        </button>
+        <div class="ard-credit">
+          <span data-i18n="developedBy">Developed by</span>
+          <strong>ARD Corp</strong>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Main Content ── -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mobile-brand">
+            <div class="brand-mark" style="width:32px;height:32px;border-radius:10px">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5Z"/></svg>
+            </div>
+            <span class="brand-title" style="font-size:0.96rem" data-i18n="appName">Aavaas AI</span>
+          </div>
+          <h1 class="page-heading" id="topbar-title">Design Brief</h1>
+          <span class="project-pill tabular" id="topbar-summary">30×45 ft · E · 3BHK · G+1</span>
+        </div>
+
+        <div class="topbar-actions">
+          <select id="unit-select" class="select-compact" aria-label="Measurement Unit">
+            <option value="ft">ft</option>
+            <option value="m">m</option>
+            <option value="gaj">gaj</option>
+          </select>
+
+          <select id="lang-select" class="select-compact" aria-label="Language Selector">
+            <option value="en">EN</option>
+            <option value="hi">हिन्दी</option>
+            <option value="mr">मराठी</option>
+            <option value="ta">தமிழ்</option>
+            <option value="te">తెలుగు</option>
+            <option value="bn">বাংলা</option>
+          </select>
+
+          <div class="theme-popover-wrap">
+            <button class="icon-btn" id="btn-theme-toggle" aria-label="Switch Color Theme" title="Color Theme">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"/></svg>
+            </button>
+            <div class="theme-popover" id="theme-popover">
+              <div class="popover-title" data-i18n="themesTitle">Minimal Color Themes</div>
+              <div class="swatch-grid" id="theme-swatch-list"></div>
+              <div class="mode-seg">
+                <button id="mode-light-btn" class="active">☀ <span data-i18n="light">Light</span></button>
+                <button id="mode-dark-btn">☾ <span data-i18n="dark">Dark</span></button>
+              </div>
+            </div>
+          </div>
+
+          <button class="icon-btn" id="btn-topbar-export" aria-label="Export Blueprint" title="Export">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ══════════ VIEW 1: DESIGN BRIEF ══════════ -->
+        <section class="view active" id="view-design">
+          <div class="hero-brief">
+            <h2 class="hero-headline" data-i18n="heroTitle">Design your dream house, in seconds.</h2>
+            <p class="hero-desc" data-i18n="heroDesc">Type what you need or configure your plot below. Aavaas AI generates Vastu-aware 2D naksha, 3D elevation, BOQ material quantities, and live 2026 India cost estimates.</p>
+
+            <div class="ai-prompt-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+              <input id="ai-prompt-input" class="ai-prompt-input" type="text" data-i18n-placeholder="promptPlaceholder" placeholder="e.g. 30x45 east facing 3BHK duplex with car parking, pooja &amp; courtyard…" />
+              <button class="btn btn-primary" id="btn-prompt-generate">
+                <span data-i18n="generateBoom">Generate AI Plan</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+
+            <div class="quick-chips">
+              <button class="chip" data-preset="20x40 east facing 2BHK budget ground floor parking pooja">20×40 · 2BHK Budget</button>
+              <button class="chip" data-preset="30x45 east facing 3BHK duplex modern parking pooja garden balcony">30×45 · 3BHK Duplex</button>
+              <button class="chip" data-preset="40x60 north facing 4BHK G+1 luxury contemporary courtyard parking pooja study solar">40×60 · 4BHK Villa</button>
+              <button class="chip" data-preset="25x50 west facing 3BHK G+2 tropical lift parking pooja mumbai">25×50 · G+2 Mumbai</button>
+            </div>
+          </div>
+
+          <div class="brief-grid">
+            <!-- Left Form Card -->
+            <div class="card card-lg">
+              <!-- Plot Dimensions -->
+              <div class="form-section">
+                <div class="section-label">
+                  <span data-i18n="plotSection">Plot Dimensions &amp; Road</span>
+                  <span class="tabular" id="brief-area-badge">1,350 sq ft · 150 gaj</span>
+                </div>
+                <div class="field-row-3">
+                  <div class="field">
+                    <label for="inp-width" data-i18n="width">Plot Width</label>
+                    <div class="input-unit-wrap">
+                      <input id="inp-width" class="input tabular" type="number" min="15" max="120" value="30" />
+                      <span class="input-unit">ft</span>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="inp-length" data-i18n="length">Plot Length</label>
+                    <div class="input-unit-wrap">
+                      <input id="inp-length" class="input tabular" type="number" min="20" max="150" value="45" />
+                      <span class="input-unit">ft</span>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="inp-city" data-i18n="city">City / Rate Zone</label>
+                    <select id="inp-city" class="select"></select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Facing Compass -->
+              <div class="form-section">
+                <div class="section-label"><span data-i18n="facing">Main Road Facing</span></div>
+                <div class="facing-grid" id="facing-grid"></div>
+              </div>
+
+              <!-- Configuration -->
+              <div class="form-section">
+                <div class="section-label"><span data-i18n="configSection">Home Configuration</span></div>
+                <div class="field-row" style="margin-bottom:12px">
+                  <div class="field">
+                    <label data-i18n="bhk">Bedrooms (BHK)</label>
+                    <div class="seg-group" id="bhk-group"></div>
+                  </div>
+                  <div class="field">
+                    <label data-i18n="floors">Floors</label>
+                    <div class="seg-group" id="floors-group"></div>
+                  </div>
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label data-i18n="quality">Finish Grade</label>
+                    <div class="seg-group" id="quality-group"></div>
+                  </div>
+                  <div class="field">
+                    <label data-i18n="masonry">Wall Material</label>
+                    <div class="seg-group" id="masonry-group"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Setback Rule -->
+              <div class="form-section">
+                <div class="section-label"><span data-i18n="setbackPreset">Setback Rule</span></div>
+                <div class="seg-group" id="setback-group"></div>
+              </div>
+
+              <!-- Amenities -->
+              <div class="form-section">
+                <div class="section-label"><span data-i18n="extrasSection">Spaces &amp; Amenities</span></div>
+                <div class="toggle-grid" id="extras-grid"></div>
+              </div>
+
+              <!-- Architectural Style -->
+              <div class="form-section">
+                <div class="section-label"><span data-i18n="styleSection">Elevation Style</span></div>
+                <div class="style-grid" id="style-grid"></div>
+              </div>
+            </div>
+
+            <!-- Right Sticky Live Estimate Rail -->
+            <div class="summary-rail">
+              <div class="card card-lg">
+                <div class="plot-preview-mini" id="mini-plot-svg"></div>
+                <div class="metric-label" data-i18n="liveEstimate">Estimated Build Budget</div>
+                <div class="hero-metric tabular" id="rail-cost">₹48.2 L</div>
+                <div class="card-sub" style="margin-top:4px" id="rail-cost-sub">Includes 18% approvals, utilities &amp; contingency</div>
+
+                <div class="stat-pair">
+                  <div class="stat-mini">
+                    <strong class="tabular" id="rail-plot-area">1,350 sq ft</strong>
+                    <span data-i18n="plotArea">Plot Area</span>
+                  </div>
+                  <div class="stat-mini">
+                    <strong class="tabular" id="rail-built-area">1,980 sq ft</strong>
+                    <span data-i18n="builtUpArea">Total Built-up</span>
+                  </div>
+                  <div class="stat-mini">
+                    <strong class="tabular" id="rail-rate">₹2,430/sq ft</strong>
+                    <span data-i18n="ratePerSqFt">Rate / sq ft</span>
+                  </div>
+                  <div class="stat-mini">
+                    <strong class="tabular" id="rail-timeline">12 months</strong>
+                    <span data-i18n="duration">Est. Timeline</span>
+                  </div>
+                </div>
+
+                <button class="btn btn-primary btn-lg" id="btn-generate-main" style="width:100%">
+                  <span data-i18n="generateBoom">Generate AI Plan</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════ VIEW 2: BLUEPRINT STUDIO ══════════ -->
+        <section class="view" id="view-studio">
+          <div class="studio-toolbar">
+            <div class="variant-strip" id="variant-strip"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-secondary btn-sm" id="btn-save-plan">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <span data-i18n="savePlan">Save Plan</span>
+              </button>
+              <button class="btn btn-primary btn-sm" id="btn-studio-export">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span data-i18n="exportBtn">Export</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="studio-grid">
+            <div class="canvas-card">
+              <div class="canvas-head">
+                <div class="submode-tabs" id="studio-submodes">
+                  <button class="active" data-submode="2d" data-i18n="mode2D">2D Naksha</button>
+                  <button data-submode="elev" data-i18n="modeElev">Elevation</button>
+                  <button data-submode="3d" data-i18n="mode3D">3D Model</button>
+                </div>
+                <div class="floor-pills" id="floor-pills"></div>
+              </div>
+
+              <div class="blueprint-viewport" id="blueprint-viewport">
+                <div id="svg-stage" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:12px;"></div>
+                <canvas id="canvas-3d" style="display:none;"></canvas>
+
+                <div class="controls-3d" id="controls-3d" style="display:none;">
+                  <label style="display:flex;align-items:center;gap:6px">
+                    <span data-i18n="explodeFloors">Explode</span>
+                    <input type="range" id="range-explode" min="0" max="1" step="0.02" value="0" />
+                  </label>
+                  <label style="display:flex;align-items:center;gap:6px">
+                    <span data-i18n="sunAngle">Sun</span>
+                    <input type="range" id="range-sun" min="0" max="6.28" step="0.1" value="0.8" />
+                  </label>
+                </div>
+
+                <div class="canvas-hud">
+                  <button id="hud-zoom-out" title="Zoom Out">−</button>
+                  <button id="hud-zoom-reset" title="Reset View">⌖</button>
+                  <button id="hud-zoom-in" title="Zoom In">+</button>
+                </div>
+              </div>
+
+              <div class="layer-bar" id="layer-bar"></div>
+            </div>
+
+            <!-- Room Inspector Rail -->
+            <div class="inspector-stack">
+              <div class="card">
+                <div class="card-title-row" style="margin-bottom:10px">
+                  <div class="card-title" data-i18n="inspectorTitle">Room Inspector</div>
+                  <span class="pill-status pill-good tabular" id="studio-vastu-pill">Vastu 88/100</span>
+                </div>
+                <div id="inspector-detail" class="card-sub" data-i18n="clickRoomHint">Click any room on the blueprint to inspect Vastu &amp; NBC compliance.</div>
+              </div>
+
+              <div class="card">
+                <div class="card-title-row" style="margin-bottom:10px">
+                  <div class="card-title" data-i18n="roomsList">Floor Spaces</div>
+                  <span class="card-sub tabular" id="studio-floor-area">0 sq ft</span>
+                </div>
+                <div class="room-list" id="room-list"></div>
+              </div>
+
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                  <span class="card-sub" data-i18n="liveEstimate">Estimated Build Budget</span>
+                  <button class="btn btn-ghost btn-sm" id="btn-jump-cost">Details →</button>
+                </div>
+                <div class="hero-metric tabular" style="font-size:1.75rem" id="studio-cost-mini">₹48.2 L</div>
+                <div class="card-sub tabular" id="studio-nbc-summary" style="margin-top:4px">NBC 2026: 100% pass</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════ VIEW 3: COST & BOQ ══════════ -->
+        <section class="view" id="view-cost">
+          <div class="finance-hero">
+            <div class="card card-lg">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+                <div>
+                  <div class="metric-label" data-i18n="costBand">Likely Total Budget</div>
+                  <div class="cost-big-band tabular" id="cost-band-display">₹44.8 L – ₹52.1 L</div>
+                  <div class="card-sub" id="cost-city-spec" style="margin-top:6px">Delhi NCR · Standard Finish · 1,980 sq ft</div>
+                </div>
+                <label class="toggle-chip active" id="toggle-include-extras" style="cursor:pointer">
+                  <input type="checkbox" id="chk-extras" checked style="accent-color:var(--accent)" />
+                  <span data-i18n="overheadExtras">Approvals &amp; Buffer (+18%)</span>
+                </label>
+              </div>
+              <div class="cost-kpi-grid">
+                <div class="kpi-item">
+                  <strong class="tabular" id="kpi-rate">₹2,430</strong>
+                  <span data-i18n="ratePerSqFt">Rate / sq ft</span>
+                </div>
+                <div class="kpi-item">
+                  <strong class="tabular" id="kpi-area">1,980 sq ft</strong>
+                  <span data-i18n="builtUpArea">Total Built-up</span>
+                </div>
+                <div class="kpi-item">
+                  <strong class="tabular" id="kpi-timeline">12 months</strong>
+                  <span data-i18n="duration">Est. Timeline</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-lg" style="display:flex;flex-direction:column;justify-content:center">
+              <div class="donut-wrap" id="cost-donut-wrap"></div>
+            </div>
+          </div>
+
+          <div class="cost-grid-2">
+            <!-- BOQ Table -->
+            <div class="card card-lg">
+              <div class="card-title-row">
+                <div>
+                  <div class="card-title" data-i18n="boqTitle">Bill of Quantities (BOQ)</div>
+                  <div class="card-sub">IS 456:2000 &amp; 2026 market rates</div>
+                </div>
+                <span class="pill-status pill-good" id="boq-masonry-pill">AAC Blocks</span>
+              </div>
+              <div style="overflow-x:auto">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="materialCol">Material / Trade</th>
+                      <th data-i18n="qtyCol">Est. Qty</th>
+                      <th data-i18n="amountCol">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody id="boq-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Phase Timeline + Contract Comparison -->
+            <div style="display:flex;flex-direction:column;gap:20px">
+              <div class="card card-lg">
+                <div class="card-title-row">
+                  <div class="card-title" data-i18n="phasesTitle">Phase-Wise Payment Schedule</div>
+                  <span class="card-sub tabular" id="phases-total-months">12 mo</span>
+                </div>
+                <div id="phases-list" style="display:flex;flex-direction:column;gap:12px"></div>
+              </div>
+
+              <div class="card card-lg">
+                <div class="card-title-row" style="margin-bottom:12px">
+                  <div class="card-title" data-i18n="contractTitle">Contract Mode Comparison</div>
+                </div>
+                <div id="contract-list" style="display:flex;flex-direction:column;gap:10px"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Home Loan EMI Planner (Finnable-inspired) -->
+          <div class="card card-lg">
+            <div class="card-title-row">
+              <div>
+                <div class="card-title" data-i18n="emiTitle">Home Loan EMI Planner</div>
+                <div class="card-sub">Calm, transparent repayment projection for your build budget</div>
+              </div>
+            </div>
+            <div class="cost-grid-2" style="margin-bottom:0;align-items:center">
+              <div>
+                <div class="slider-field">
+                  <div class="slider-head"><span data-i18n="downPayment">Down Payment</span><strong class="tabular" id="emi-dp-val">20%</strong></div>
+                  <input type="range" class="fluid-range" id="emi-dp" min="10" max="60" step="5" value="20" />
+                </div>
+                <div class="slider-field">
+                  <div class="slider-head"><span data-i18n="interestRate">Interest Rate (p.a.)</span><strong class="tabular" id="emi-rate-val">8.5%</strong></div>
+                  <input type="range" class="fluid-range" id="emi-rate" min="7.0" max="12.5" step="0.1" value="8.5" />
+                </div>
+                <div class="slider-field" style="margin-bottom:0">
+                  <div class="slider-head"><span data-i18n="tenure">Loan Tenure</span><strong class="tabular" id="emi-tenure-val">15 yrs</strong></div>
+                  <input type="range" class="fluid-range" id="emi-tenure" min="5" max="30" step="1" value="15" />
+                </div>
+              </div>
+              <div style="background:var(--bg-subtle);border-radius:var(--radius-lg);padding:20px;border:1px solid var(--border)">
+                <div class="metric-label" data-i18n="monthlyEmi">Monthly EMI</div>
+                <div class="hero-metric tabular" id="emi-monthly">₹37,920</div>
+                <div class="stat-pair" style="margin-bottom:0;padding-bottom:0;border-bottom:none">
+                  <div class="stat-mini"><strong class="tabular" id="emi-principal">₹38.6 L</strong><span>Loan Amount</span></div>
+                  <div class="stat-mini"><strong class="tabular" id="emi-interest">₹29.7 L</strong><span data-i18n="totalInterest">Total Interest</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════ VIEW 4: VASTU & AI ADVISOR ══════════ -->
+        <section class="view" id="view-vastu">
+          <div class="vastu-hero">
+            <div class="card card-lg score-ring-box">
+              <div id="vastu-score-ring"></div>
+              <div class="card-title" style="margin-top:12px" data-i18n="vastuScore">Vastu Score</div>
+              <div class="card-sub" id="vastu-facing-caption" style="margin-top:4px">East Facing Plot</div>
+            </div>
+            <div class="card card-lg">
+              <div class="card-title-row">
+                <div class="card-title" data-i18n="vastuTitle">Vastu Shastra 9-Zone Audit</div>
+              </div>
+              <div class="vastu-grid-3x3" id="vastu-grid"></div>
+            </div>
+          </div>
+
+          <div class="cost-grid-2">
+            <div class="card card-lg">
+              <div class="card-title-row">
+                <div>
+                  <div class="card-title" data-i18n="aiAdvisorTitle">AI Architectural Advisor</div>
+                  <div class="card-sub">Smart audits with one-click layout &amp; budget upgrades</div>
+                </div>
+              </div>
+              <div id="ai-tips-list"></div>
+            </div>
+            <div class="card card-lg">
+              <div class="card-title-row">
+                <div class="card-title">Room-by-Room Remedies</div>
+              </div>
+              <div id="vastu-remedies-list" style="display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════ VIEW 5: SAVED PLANS VAULT ══════════ -->
+        <section class="view" id="view-vault">
+          <div class="studio-toolbar">
+            <div>
+              <h2 class="card-title" style="font-size:1.25rem" data-i18n="vaultTitle">Saved Plans Vault</h2>
+              <div class="card-sub">Stored securely offline in your browser · Compare up to 2 plans</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-secondary btn-sm" id="btn-vault-compare" disabled>
+                <span><span data-i18n="compareBtn">Compare</span> (<span id="compare-count">0</span>/2)</span>
+              </button>
+              <button class="btn btn-secondary btn-sm" id="btn-vault-backup">Backup JSON</button>
+            </div>
+          </div>
+          <div id="vault-grid" class="projects-grid"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ── Mobile Bottom Navigation ── -->
+    <nav class="bottom-nav" aria-label="Mobile Navigation">
+      <button class="bnav-item active" data-nav="design">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>Brief</span>
+      </button>
+      <button class="bnav-item" data-nav="studio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 3v9"/></svg>
+        <span>Naksha</span>
+      </button>
+      <button class="bnav-item" data-nav="cost">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3a4 4 0 0 0 0-8"/></svg>
+        <span>Cost</span>
+      </button>
+      <button class="bnav-item" data-nav="vastu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        <span>Vastu</span>
+      </button>
+      <button class="bnav-item" data-nav="vault">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span>Saved</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ── Animated AI Synthesis Overlay ── -->
+  <div class="synth-overlay" id="synth-overlay" aria-live="polite">
+    <div class="synth-card">
+      <div class="synth-orb">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5Z"/><path d="M9.5 21.5V14h5v7.5"/></svg>
+      </div>
+      <div class="card-title" style="font-size:1.18rem" data-i18n="synthTitle">Synthesizing your dream home…</div>
+      <div class="card-sub" data-i18n="synthSub">Aavaas AI Engine · ARD Corp</div>
+      <div class="synth-steps" id="synth-steps">
+        <div class="synth-step" data-s="1"><span class="dot">✓</span><span data-i18n="synthS1">Validating plot setbacks &amp; NBC 2026 rules</span></div>
+        <div class="synth-step" data-s="2"><span class="dot">✓</span><span data-i18n="synthS2">Generating 3 Vastu-aligned floor layouts</span></div>
+        <div class="synth-step" data-s="3"><span class="dot">✓</span><span data-i18n="synthS3">Placing doors, windows, furniture &amp; RCC grid</span></div>
+        <div class="synth-step" data-s="4"><span class="dot">✓</span><span data-i18n="synthS4">Computing 2026 city BOQ &amp; phase cost schedule</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Export Modal ── -->
+  <div class="modal-backdrop" id="export-modal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="card-title" data-i18n="exportTitle">Export &amp; Share Blueprint</h3>
+        <button class="icon-btn" id="close-export-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="export-options">
+        <button class="export-tile" id="exp-svg">
+          <strong data-i18n="exportSvg">Download SVG Blueprint</strong>
+          <small data-i18n="exportSvgDesc">Crisp vector CAD sheet with title block</small>
+        </button>
+        <button class="export-tile" id="exp-png">
+          <strong data-i18n="exportPng">Download High-Res PNG</strong>
+          <small data-i18n="exportPngDesc">Ready to share on WhatsApp or print</small>
+        </button>
+        <button class="export-tile" id="exp-pdf">
+          <strong data-i18n="exportPdf">Print / Save PDF Dossier</strong>
+          <small data-i18n="exportPdfDesc">Full naksha, BOQ, cost &amp; Vastu report</small>
+        </button>
+        <button class="export-tile" id="exp-text">
+          <strong data-i18n="exportText">Copy Summary Text</strong>
+          <small data-i18n="exportTextDesc">Instant Hindi/English WhatsApp summary</small>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Compare Modal ── -->
+  <div class="modal-backdrop" id="compare-modal">
+    <div class="modal-sheet" style="width:min(780px,100%)">
+      <div class="modal-head">
+        <h3 class="card-title">Side-by-Side Plan Comparison</h3>
+        <button class="icon-btn" id="close-compare-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="compare-grid" id="compare-body"></div>
+    </div>
+  </div>
+
+  <!-- ── Toast ── -->
+  <div class="toast" id="toast" role="status"></div>
+
+  <!-- ── Printable PDF Dossier (visible only on print) ── -->
+  <div class="print-dossier" id="print-dossier"></div>
+
+  <script type="module" src="./js/app.js?v=2"></script>
+</body>
+</html>

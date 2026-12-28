@@ -1,0 +1,17 @@
+{
+  "name": "Aavaas AI — by ARD Corp",
+  "short_name": "Aavaas AI",
+  "description": "AI-powered house plan (naksha), 3D elevation, Vastu Shastra analyzer, and 2026 construction cost & BOQ estimator for India by ARD Corp.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f7f6",
+  "theme_color": "#0f6e5b",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230f6e5b'/%3E%3Cpath d='M24 62L64 28l40 34v38a6 6 0 0 1-6 6H30a6 6 0 0 1-6-6V62z' fill='none' stroke='%23ffffff' stroke-width='7' stroke-linejoin='round'/%3E%3Cpath d='M52 106V72h24v34M24 66h28M76 66h28' fill='none' stroke='%23d7f3e8' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml"
+    }
+  ]
+}
