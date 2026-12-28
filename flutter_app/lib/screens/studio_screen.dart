@@ -36,6 +36,7 @@ class StudioScreen extends StatefulWidget {
 class _StudioScreenState extends State<StudioScreen> {
   String _submode = '2d'; // 2d, elev, 3d
   String _mode3d = 'exterior'; // exterior, dollhouse, frame, under
+  String _renderStyle = 'material'; // 'material' | 'technical'
   bool _nightElev = false;
   int _floorIdx = 0;
   String? _selectedRoomId;
@@ -73,6 +74,7 @@ class _StudioScreenState extends State<StudioScreen> {
                       showColumns: _cols,
                       showSun: _sun,
                       showMep: _mep,
+                      renderStyle: _renderStyle,
                     ),
                   ),
                 ),
@@ -175,27 +177,44 @@ class _StudioScreenState extends State<StudioScreen> {
                 ),
               ),
 
-              if (_submode == '2d' && plan.floors.length > 1)
+              if (_submode == '2d')
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: List.generate(plan.floors.length, (fi) {
-                        final on = fi == safeFloor;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(99),
-                            onTap: () => setState(() { _floorIdx = fi; _selectedRoomId = null; }),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                              decoration: BoxDecoration(color: on ? c.accentSoft : c.subtle, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? c.accent : Colors.transparent)),
-                              child: Text(fi == 0 ? 'Ground' : 'Floor $fi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: on ? c.accent : c.textSecondary)),
+                      children: [
+                        for (final rs in const [('material', 'Material'), ('technical', 'Tech CAD')])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(99),
+                              onTap: () => setState(() => _renderStyle = rs.$1),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: _renderStyle == rs.$1 ? c.accent : c.subtle,
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(rs.$2, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _renderStyle == rs.$1 ? c.accentInk : c.textSecondary)),
+                              ),
                             ),
                           ),
-                        );
-                      }),
+                        if (plan.floors.length > 1)
+                          for (var fi = 0; fi < plan.floors.length; fi++)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(99),
+                                onTap: () => setState(() { _floorIdx = fi; _selectedRoomId = null; }),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                                  decoration: BoxDecoration(color: fi == safeFloor ? c.accentSoft : c.subtle, borderRadius: BorderRadius.circular(99), border: Border.all(color: fi == safeFloor ? c.accent : Colors.transparent)),
+                                  child: Text(fi == 0 ? 'Ground' : 'Floor $fi', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fi == safeFloor ? c.accent : c.textSecondary)),
+                                ),
+                              ),
+                            ),
+                      ],
                     ),
                   ),
                 ),
@@ -229,20 +248,20 @@ class _StudioScreenState extends State<StudioScreen> {
 
               // Viewport (Pinch-to-zoom enabled for 2D!)
               Container(
-                height: 390,
+                height: 430,
                 width: double.infinity,
                 color: c.blueprintBg,
                 padding: const EdgeInsets.all(6),
                 child: _submode == '2d'
                     ? InteractiveViewer(
                         minScale: 1.0,
-                        maxScale: 4.0,
+                        maxScale: 4.5,
                         child: LayoutBuilder(
                           builder: (ctx, box) {
                             final sz = Size(box.maxWidth, box.maxHeight);
                             return GestureDetector(
                               onTapUp: (d) {
-                                final hit = hitTestRoom(d.localPosition, sz, plan, safeFloor);
+                                final hit = hitTestRoom(d.localPosition, sz, plan, safeFloor, techMode: _renderStyle == 'technical');
                                 if (hit != null) setState(() => _selectedRoomId = hit.id);
                               },
                               child: CustomPaint(
@@ -261,6 +280,7 @@ class _StudioScreenState extends State<StudioScreen> {
                                   showColumns: _cols,
                                   showSun: _sun,
                                   showMep: _mep,
+                                  renderStyle: _renderStyle,
                                 ),
                               ),
                             );

@@ -8,6 +8,7 @@ import 'models/house_models.dart';
 import 'screens/brief_screen.dart';
 import 'screens/catalog_screen.dart';
 import 'screens/cost_screen.dart';
+import 'screens/sketch_screen.dart';
 import 'screens/structure_screen.dart';
 import 'screens/studio_screen.dart';
 import 'screens/vastu_screen.dart';
@@ -221,6 +222,25 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  void _openSketchPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => SketchScreen(
+          lang: widget.lang,
+          isDark: widget.brightness == Brightness.dark,
+          onLoadIntoStudio: (b) {
+            setState(() {
+              _brief = b;
+              _variants = generateAllVariants(_brief);
+              _activeVariantIdx = 0;
+              _tab = 2;
+            });
+          },
+        ),
+      ),
+    );
+  }
+
   void _openVaultPage() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -388,28 +408,27 @@ class _HomeShellState extends State<HomeShell> {
       children: [
         Scaffold(
           appBar: AppBar(
-            titleSpacing: 14,
+            titleSpacing: 12,
             title: Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(10)),
-                  child: Icon(Icons.home_work_rounded, color: c.accentInk, size: 18),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset('assets/aavaas_logo.png', width: 34, height: 34, fit: BoxFit.cover),
                 ),
                 const SizedBox(width: 9),
                 Flexible(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Aavaas AI v2', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                      Text('ARD Corp · ${_brief.width.toInt()}×${_brief.length.toInt()} ${_brief.facing}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: c.textMuted)),
+                      Text('Aavaas AI v3', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                      Text('ARD Corp · ${_brief.width.toInt()}×${_brief.length.toInt()} ${_brief.facing}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.8, color: c.textMuted)),
                     ],
                   ),
                 ),
               ],
             ),
             actions: [
+              IconButton(tooltip: 'Scan Paper Sketch / JPG', icon: Icon(Icons.document_scanner_outlined, size: 20, color: c.accent), onPressed: _openSketchPage),
               IconButton(tooltip: 'Vastu & AI', icon: Icon(Icons.explore_outlined, size: 20, color: c.textSecondary), onPressed: _openVastuPage),
               IconButton(tooltip: 'Saved Plans', icon: Icon(Icons.bookmarks_outlined, size: 20, color: c.textSecondary), onPressed: _openVaultPage),
               IconButton(tooltip: 'Language', icon: Icon(Icons.translate_rounded, size: 20, color: c.textSecondary), onPressed: _openLangSheet),
@@ -457,10 +476,13 @@ class _HomeShellState extends State<HomeShell> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(width: 58, height: 58, decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(18)), child: Icon(Icons.home_work_rounded, color: c.accent, size: 28)),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.asset('assets/aavaas_logo.png', width: 64, height: 64, fit: BoxFit.cover),
+              ),
               const SizedBox(height: 12),
               Text('Synthesizing live structure…', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-              Text('Aavaas AI v2.0 PRO · ARD Corp', style: TextStyle(fontSize: 11.5, color: c.textMuted)),
+              Text('Aavaas AI v3.0 · ARD Corp', style: TextStyle(fontSize: 11.5, color: c.textMuted)),
               const SizedBox(height: 14),
               ...List.generate(labels.length, (i) {
                 final done = _synthStep > i;

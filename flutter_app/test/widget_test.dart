@@ -7,9 +7,9 @@ import 'package:aavaas_ai/main.dart';
 import 'package:aavaas_ai/models/house_models.dart';
 
 void main() {
-  testWidgets('Aavaas AI v2 app boots cleanly', (WidgetTester tester) async {
+  testWidgets('Aavaas AI v3 app boots cleanly', (WidgetTester tester) async {
     await tester.pumpWidget(const AavaasAiApp());
-    expect(find.text('Aavaas AI v2'), findsOneWidget);
+    expect(find.text('Aavaas AI v3'), findsOneWidget);
   });
 
   test('100-design catalog contains 50 x 15x30 and 50 x 21x30 plans', () {

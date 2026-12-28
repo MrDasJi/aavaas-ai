@@ -40,4 +40,15 @@ class NativeBridge {
       await Clipboard.setData(ClipboardData(text: text));
     }
   }
+
+  static Future<({Uint8List bytes, String name})?> pickImage() async {
+    try {
+      final res = await _channel.invokeMethod<Map<Object?, Object?>>('pickImage');
+      if (res == null) return null;
+      final bytes = res['bytes'];
+      final name = res['name'] as String? ?? 'sketch.jpg';
+      if (bytes is Uint8List) return (bytes: bytes, name: name);
+    } catch (_) {}
+    return null;
+  }
 }
