@@ -6,7 +6,9 @@ import 'engines/native_bridge.dart';
 import 'i18n/translations.dart';
 import 'models/house_models.dart';
 import 'screens/brief_screen.dart';
+import 'screens/catalog_screen.dart';
 import 'screens/cost_screen.dart';
+import 'screens/structure_screen.dart';
 import 'screens/studio_screen.dart';
 import 'screens/vastu_screen.dart';
 import 'screens/vault_screen.dart';
@@ -36,10 +38,10 @@ class _AavaasAiAppState extends State<AavaasAiApp> {
       isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
     );
     return MaterialApp(
-      title: 'Aavaas AI · ARD Corp',
+      title: 'Aavaas AI v2 · ARD Corp',
       debugShowCheckedModeBanner: false,
       theme: buildAavaasTheme(_palette, _brightness),
-      themeAnimationDuration: const Duration(milliseconds: 360),
+      themeAnimationDuration: const Duration(milliseconds: 340),
       themeAnimationCurve: Curves.easeOutCubic,
       home: HomeShell(
         palette: _palette,
@@ -76,7 +78,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _tab = 0;
+  int _tab = 0; // 0 Brief, 1 100 Plans, 2 Studio, 3 Build/Under-House, 4 Cost
   HouseBrief _brief = HouseBrief();
   late List<HousePlan> _variants;
   int _activeVariantIdx = 0;
@@ -94,9 +96,7 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _loadVault() async {
     final raw = await NativeBridge.loadVault();
     if (!mounted) return;
-    setState(() {
-      _vault = raw.map(SavedPlanEntry.fromJson).toList();
-    });
+    setState(() => _vault = raw.map(SavedPlanEntry.fromJson).toList());
   }
 
   Future<void> _persistVault() async {
@@ -105,8 +105,30 @@ class _HomeShellState extends State<HomeShell> {
 
   HousePlan get _activePlan => _variants[_activeVariantIdx.clamp(0, _variants.length - 1)];
 
-  void _refreshPlans() {
+  void _refreshPlans() => setState(() => _variants = generateAllVariants(_brief));
+
+  void _applyQuickTweak(String action, String value) {
     setState(() {
+      switch (action) {
+        case 'shop':
+          _brief.extras['shop'] = !(_brief.extras['shop'] == true);
+          break;
+        case 'wc':
+          _brief.washroomMode = _brief.washroomMode == 'separate' ? 'combined' : 'separate';
+          break;
+        case 'ots':
+          _brief.extras['ots'] = !(_brief.extras['ots'] == true);
+          break;
+        case 'floor1':
+          _brief.floors = _brief.floors >= 2 ? 1 : 2;
+          break;
+        case 'wall':
+          _brief.outerWallIn = _brief.outerWallIn >= 9 ? 4.5 : 9.0;
+          break;
+        case 'stair':
+          _brief.stairSide = _brief.stairSide == 'left' ? 'right' : 'left';
+          break;
+      }
       _variants = generateAllVariants(_brief);
     });
   }
@@ -119,15 +141,15 @@ class _HomeShellState extends State<HomeShell> {
       _activeVariantIdx = 0;
     });
     for (var s = 1; s <= 4; s++) {
-      await Future.delayed(const Duration(milliseconds: 220));
+      await Future.delayed(const Duration(milliseconds: 170));
       if (!mounted) return;
       setState(() => _synthStep = s);
     }
-    await Future.delayed(const Duration(milliseconds: 260));
+    await Future.delayed(const Duration(milliseconds: 210));
     if (!mounted) return;
     setState(() {
       _synthesizing = false;
-      _tab = 1;
+      _tab = 2; // jump straight to Studio
     });
   }
 
@@ -137,7 +159,7 @@ class _HomeShellState extends State<HomeShell> {
     final now = DateTime.now();
     final entry = SavedPlanEntry(
       id: 'p_${now.millisecondsSinceEpoch}',
-      name: '${plan.brief.width.toInt()}×${plan.brief.length.toInt()} ${plan.brief.bhk}BHK ${plan.brief.facing}',
+      name: '${plan.brief.width.toInt()}×${plan.brief.length.toInt()} ${plan.brief.bhk}BHK ${plan.brief.facing}${plan.brief.extras["shop"] == true ? " +Shop" : ""}',
       savedAt: '${now.day}/${now.month}/${now.year}',
       variantId: plan.id,
       vastuScore: plan.vastuScore,
@@ -155,15 +177,79 @@ class _HomeShellState extends State<HomeShell> {
   void _sharePlan() {
     final p = _activePlan;
     final est = computeCost(p.totalBuiltUp, p.brief);
-    final txt = 'Aavaas AI — Home Plan Summary\n'
+    final txt = 'Aavaas AI v2.0 — Home Plan Summary\n'
         'Plot: ${p.brief.width.toInt()}×${p.brief.length.toInt()} ft (${p.plotArea} sq ft)\n'
         'Config: ${p.brief.bhk}BHK · ${p.brief.floors == 1 ? "Ground" : "G+${p.brief.floors - 1}"} · ${p.brief.facing} Facing\n'
-        'City: ${est.cityName} (${p.brief.quality.toUpperCase()})\n'
-        'Built-up: ${p.totalBuiltUp} sq ft | Vastu: ${p.vastuScore}/100 | NBC: ${p.nbcScore}%\n'
-        'Est. Budget (2026): ${formatInr(est.bandLow)} – ${formatInr(est.bandHigh)}\n'
-        'Timeline: ~${est.totalMonths} months\n\n'
-        'Developed by ARD Corp · Aavaas AI';
+        'Washroom: ${p.brief.washroomMode} | Shop: ${p.brief.extras["shop"] == true ? "Yes" : "No"} | OTS: ${p.brief.extras["ots"] == true ? "Yes" : "No"}\n'
+        'Wall: ${p.brief.outerWallIn}" / ${p.brief.innerWallIn}" · Brick ${p.brief.brickLenMm.toInt()}×${p.brief.brickWidMm.toInt()}×${p.brief.brickHgtMm.toInt()}mm\n'
+        'City: ${est.cityName} | Built-up: ${p.totalBuiltUp} sf | Vastu: ${p.vastuScore}/100\n'
+        'Est. Budget (2026): ${formatInr(est.bandLow)} – ${formatInr(est.bandHigh)}\n\n'
+        'Developed by ARD Corp · Aavaas AI v2.0 PRO';
     NativeBridge.shareText(txt);
+  }
+
+  void _openVastuPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(title: const Text('Vastu 9-Zone & AI Advisor')),
+          body: VastuScreen(
+            plan: _activePlan,
+            brief: _brief,
+            lang: widget.lang,
+            onApplyTip: (type, val) {
+              setState(() {
+                if (type == 'variant') {
+                  final idx = _variants.indexWhere((x) => x.id == val);
+                  if (idx >= 0) _activeVariantIdx = idx;
+                } else if (type == 'extra') {
+                  _brief.extras[val] = true;
+                  _variants = generateAllVariants(_brief);
+                } else if (type == 'masonry') {
+                  _brief.masonry = val;
+                  _variants = generateAllVariants(_brief);
+                } else if (type == 'floors') {
+                  _brief.floors = int.parse(val);
+                  _variants = generateAllVariants(_brief);
+                }
+              });
+              Navigator.pop(ctx);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openVaultPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx2, setLocal) => Scaffold(
+            appBar: AppBar(title: Text('Saved Plans (${_vault.length})')),
+            body: VaultScreen(
+              vault: _vault,
+              lang: widget.lang,
+              isDark: widget.brightness == Brightness.dark,
+              onOpen: (item) {
+                setState(() {
+                  _brief = item.brief.copy();
+                  _variants = generateAllVariants(_brief);
+                  _activeVariantIdx = _variants.indexWhere((v) => v.id == item.variantId).clamp(0, 2);
+                  _tab = 2;
+                });
+                Navigator.pop(ctx);
+              },
+              onDelete: (id) {
+                setState(() => _vault.removeWhere((e) => e.id == id));
+                setLocal(() {});
+                _persistVault();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _openThemeSheet() {
@@ -181,15 +267,16 @@ class _HomeShellState extends State<HomeShell> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(tr(widget.lang, 'themeTitle'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               ...kPalettes.map((p) {
                 final active = p.id == widget.palette;
                 return ListTile(
+                  dense: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 6),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   tileColor: active ? c.accentSoft : Colors.transparent,
-                  leading: CircleAvatar(radius: 12, backgroundColor: p.seed),
-                  title: Text(tr(widget.lang, p.labelKey), style: TextStyle(fontSize: 14, fontWeight: active ? FontWeight.w700 : FontWeight.w500, color: c.textPrimary)),
+                  leading: CircleAvatar(radius: 11, backgroundColor: p.seed),
+                  title: Text(tr(widget.lang, p.labelKey), style: TextStyle(fontSize: 13.5, fontWeight: active ? FontWeight.w700 : FontWeight.w500, color: c.textPrimary)),
                   trailing: active ? Icon(Icons.check_rounded, color: c.accent) : null,
                   onTap: () { widget.onPalette(p.id); Navigator.pop(ctx); },
                 );
@@ -200,10 +287,7 @@ class _HomeShellState extends State<HomeShell> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () { widget.onBrightness(Brightness.light); Navigator.pop(ctx); },
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: widget.brightness == Brightness.light ? c.accentSoft : Colors.transparent,
-                        side: BorderSide(color: widget.brightness == Brightness.light ? c.accent : c.border),
-                      ),
+                      style: OutlinedButton.styleFrom(backgroundColor: widget.brightness == Brightness.light ? c.accentSoft : Colors.transparent),
                       icon: const Icon(Icons.light_mode_rounded, size: 17),
                       label: Text(tr(widget.lang, 'light')),
                     ),
@@ -212,10 +296,7 @@ class _HomeShellState extends State<HomeShell> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () { widget.onBrightness(Brightness.dark); Navigator.pop(ctx); },
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: widget.brightness == Brightness.dark ? c.accentSoft : Colors.transparent,
-                        side: BorderSide(color: widget.brightness == Brightness.dark ? c.accent : c.border),
-                      ),
+                      style: OutlinedButton.styleFrom(backgroundColor: widget.brightness == Brightness.dark ? c.accentSoft : Colors.transparent),
                       icon: const Icon(Icons.dark_mode_rounded, size: 17),
                       label: Text(tr(widget.lang, 'dark')),
                     ),
@@ -244,8 +325,8 @@ class _HomeShellState extends State<HomeShell> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Language', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-              const SizedBox(height: 8),
               ...kLanguages.map((l) => ListTile(
+                    dense: true,
                     title: Text(l.native, style: TextStyle(fontWeight: l.code == widget.lang ? FontWeight.w700 : FontWeight.w500)),
                     trailing: l.code == widget.lang ? Icon(Icons.check_rounded, color: c.accent) : null,
                     onTap: () { widget.onLang(l.code); Navigator.pop(ctx); },
@@ -262,61 +343,44 @@ class _HomeShellState extends State<HomeShell> {
     final c = AppColors.of(context);
     final isDark = widget.brightness == Brightness.dark;
     final screens = [
-      BriefScreen(brief: _brief, lang: widget.lang, onChanged: _refreshPlans, onGenerate: _runSynthesis),
+      BriefScreen(
+        brief: _brief,
+        lang: widget.lang,
+        onChanged: _refreshPlans,
+        onGenerate: _runSynthesis,
+        onOpenCatalog: () => setState(() => _tab = 1),
+      ),
+      CatalogScreen(
+        lang: widget.lang,
+        isDark: isDark,
+        onSelectTemplate: (tpl) {
+          setState(() {
+            _brief = tpl.briefBuilder();
+            _variants = generateAllVariants(_brief);
+            _activeVariantIdx = _variants.indexWhere((v) => v.id == tpl.variantId).clamp(0, 2);
+            _tab = 2;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Loaded ${tpl.code}: ${tpl.name}'), behavior: SnackBarBehavior.floating),
+          );
+        },
+      ),
       StudioScreen(
         variants: _variants,
         activeVariantIdx: _activeVariantIdx,
         onVariantChanged: (i) => setState(() => _activeVariantIdx = i),
+        onQuickTweak: _applyQuickTweak,
         lang: widget.lang,
         isDark: isDark,
         onSave: _saveCurrentPlan,
         onShare: _sharePlan,
       ),
+      StructureScreen(plan: _activePlan, isDark: isDark),
       CostScreen(
         plan: _activePlan,
         brief: _brief,
         lang: widget.lang,
         onToggleExtras: (v) { _brief.includeExtras = v; _refreshPlans(); },
-      ),
-      VastuScreen(
-        plan: _activePlan,
-        brief: _brief,
-        lang: widget.lang,
-        onApplyTip: (type, val) {
-          setState(() {
-            if (type == 'variant') {
-              final idx = _variants.indexWhere((x) => x.id == val);
-              if (idx >= 0) _activeVariantIdx = idx;
-            } else if (type == 'extra') {
-              _brief.extras[val] = true;
-              _variants = generateAllVariants(_brief);
-            } else if (type == 'masonry') {
-              _brief.masonry = val;
-              _variants = generateAllVariants(_brief);
-            } else if (type == 'floors') {
-              _brief.floors = int.parse(val);
-              _variants = generateAllVariants(_brief);
-            }
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Upgrade applied'), behavior: SnackBarBehavior.floating),
-          );
-        },
-      ),
-      VaultScreen(
-        vault: _vault,
-        lang: widget.lang,
-        isDark: isDark,
-        onOpen: (item) => setState(() {
-          _brief = item.brief.copy();
-          _variants = generateAllVariants(_brief);
-          _activeVariantIdx = _variants.indexWhere((v) => v.id == item.variantId).clamp(0, 2);
-          _tab = 1;
-        }),
-        onDelete: (id) {
-          setState(() => _vault.removeWhere((e) => e.id == id));
-          _persistVault();
-        },
       ),
     ];
 
@@ -324,42 +388,36 @@ class _HomeShellState extends State<HomeShell> {
       children: [
         Scaffold(
           appBar: AppBar(
-            titleSpacing: 16,
+            titleSpacing: 14,
             title: Row(
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(11)),
-                  child: Icon(Icons.home_work_rounded, color: c.accentInk, size: 19),
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(10)),
+                  child: Icon(Icons.home_work_rounded, color: c.accentInk, size: 18),
                 ),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(tr(widget.lang, 'appName'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                    Text('ARD Corp · ${_brief.width.toInt()}×${_brief.length.toInt()} ${_brief.facing}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: c.textMuted)),
-                  ],
+                const SizedBox(width: 9),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Aavaas AI v2', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                      Text('ARD Corp · ${_brief.width.toInt()}×${_brief.length.toInt()} ${_brief.facing}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: c.textMuted)),
+                    ],
+                  ),
                 ),
               ],
             ),
             actions: [
-              IconButton(
-                onPressed: _openLangSheet,
-                tooltip: 'Language',
-                icon: Icon(Icons.translate_rounded, size: 21, color: c.textSecondary),
-              ),
-              IconButton(
-                onPressed: _openThemeSheet,
-                tooltip: 'Theme',
-                icon: Icon(Icons.palette_outlined, size: 21, color: c.textSecondary),
-              ),
-              const SizedBox(width: 4),
+              IconButton(tooltip: 'Vastu & AI', icon: Icon(Icons.explore_outlined, size: 20, color: c.textSecondary), onPressed: _openVastuPage),
+              IconButton(tooltip: 'Saved Plans', icon: Icon(Icons.bookmarks_outlined, size: 20, color: c.textSecondary), onPressed: _openVaultPage),
+              IconButton(tooltip: 'Language', icon: Icon(Icons.translate_rounded, size: 20, color: c.textSecondary), onPressed: _openLangSheet),
+              IconButton(tooltip: 'Theme', icon: Icon(Icons.palette_outlined, size: 20, color: c.textSecondary), onPressed: _openThemeSheet),
             ],
           ),
           body: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
-            switchInCurve: Curves.easeOutCubic,
+            duration: const Duration(milliseconds: 220),
             child: KeyedSubtree(key: ValueKey(_tab), child: screens[_tab]),
           ),
           bottomNavigationBar: Container(
@@ -367,12 +425,12 @@ class _HomeShellState extends State<HomeShell> {
             child: NavigationBar(
               selectedIndex: _tab,
               onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: [
-                NavigationDestination(icon: const Icon(Icons.edit_note_rounded), label: tr(widget.lang, 'navDesign')),
-                NavigationDestination(icon: const Icon(Icons.grid_view_rounded), label: tr(widget.lang, 'navStudio')),
-                NavigationDestination(icon: const Icon(Icons.currency_rupee_rounded), label: tr(widget.lang, 'navCost')),
-                NavigationDestination(icon: const Icon(Icons.explore_outlined), label: tr(widget.lang, 'navVastu')),
-                NavigationDestination(icon: const Icon(Icons.bookmarks_outlined), label: tr(widget.lang, 'navVault')),
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.edit_note_rounded), label: 'Brief'),
+                NavigationDestination(icon: Icon(Icons.auto_stories_outlined), label: '100 Plans'),
+                NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Studio'),
+                NavigationDestination(icon: Icon(Icons.layers_outlined), label: 'Build'),
+                NavigationDestination(icon: Icon(Icons.currency_rupee_rounded), label: 'Cost'),
               ],
             ),
           ),
@@ -384,10 +442,10 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildSynthesisOverlay(AppColors c) {
     const labels = [
-      'Validating plot setbacks & NBC 2026 rules',
-      'Generating 3 Vastu-aligned floor layouts',
-      'Placing doors, furniture & RCC grid',
-      'Computing 2026 city BOQ & phase cost',
+      'Checking plot setbacks & wall thicknesses',
+      'Generating 3 live 2D/3D floor layouts',
+      'Drawing doors, windows, OTS & RCC grid',
+      'Computing foundation, bricks & 2026 BOQ',
     ];
     return Material(
       color: c.bg.withValues(alpha: 0.92),
@@ -395,34 +453,24 @@ class _HomeShellState extends State<HomeShell> {
         child: Container(
           width: 310,
           padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: c.border),
-          ),
+          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: c.border)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(18)),
-                child: Icon(Icons.home_work_rounded, color: c.accent, size: 30),
-              ),
+              Container(width: 58, height: 58, decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(18)), child: Icon(Icons.home_work_rounded, color: c.accent, size: 28)),
+              const SizedBox(height: 12),
+              Text('Synthesizing live structure…', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
+              Text('Aavaas AI v2.0 PRO · ARD Corp', style: TextStyle(fontSize: 11.5, color: c.textMuted)),
               const SizedBox(height: 14),
-              Text(tr(widget.lang, 'synthTitle'), textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-              const SizedBox(height: 2),
-              Text('Aavaas AI Engine · ARD Corp', style: TextStyle(fontSize: 12, color: c.textMuted)),
-              const SizedBox(height: 16),
               ...List.generate(labels.length, (i) {
                 final done = _synthStep > i;
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      Icon(done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 18, color: done ? c.accent : c.textMuted),
+                      Icon(done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 17, color: done ? c.accent : c.textMuted),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(labels[i], style: TextStyle(fontSize: 12.5, fontWeight: done ? FontWeight.w700 : FontWeight.w400, color: done ? c.textPrimary : c.textMuted))),
+                      Expanded(child: Text(labels[i], style: TextStyle(fontSize: 12.2, fontWeight: done ? FontWeight.w700 : FontWeight.w400, color: done ? c.textPrimary : c.textMuted))),
                     ],
                   ),
                 );

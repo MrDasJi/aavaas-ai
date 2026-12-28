@@ -6,7 +6,7 @@ String formatInr(double amount) {
   final n = amount.round();
   if (n >= 10000000) return '₹${(n / 10000000).toStringAsFixed(2)} Cr';
   if (n >= 100000) return '₹${(n / 100000).toStringAsFixed(2)} L';
-  return '₹$n';
+  return formatInrExact(amount);
 }
 
 String formatInrExact(double amount) {

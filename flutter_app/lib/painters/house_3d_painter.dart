@@ -1,14 +1,16 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../data/india_data.dart';
+import '../engines/engineering_engine.dart';
 import '../models/house_models.dart';
 
-class _Face3D {
-  _Face3D(this.pts, this.depth, this.color, this.stroke);
+class _Poly3D {
+  _Poly3D(this.pts, this.depth, this.color, this.stroke, [this.sw = 0.7]);
   final List<Offset> pts;
   final double depth;
   final Color color;
   final Color? stroke;
+  final double sw;
 }
 
 class House3DPainter extends CustomPainter {
@@ -20,24 +22,20 @@ class House3DPainter extends CustomPainter {
     required this.explode,
     required this.sunAngle,
     required this.isDark,
+    this.viewMode = 'exterior', // 'exterior' | 'dollhouse' | 'frame' | 'under'
   });
 
   final HousePlan plan;
-  final double yaw;
-  final double pitch;
-  final double zoom;
-  final double explode;
-  final double sunAngle;
+  final double yaw, pitch, zoom, explode, sunAngle;
   final bool isDark;
+  final String viewMode;
 
-  Color _shade(Color c, double f) {
-    return Color.fromARGB(
-      (c.a * 255).round(),
-      (c.r * 255 * f).round().clamp(0, 255),
-      (c.g * 255 * f).round().clamp(0, 255),
-      (c.b * 255 * f).round().clamp(0, 255),
-    );
-  }
+  Color _shade(Color c, double f) => Color.fromARGB(
+        (c.a * 255).round(),
+        (c.r * 255 * f).round().clamp(0, 255),
+        (c.g * 255 * f).round().clamp(0, 255),
+        (c.b * 255 * f).round().clamp(0, 255),
+      );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -45,13 +43,17 @@ class House3DPainter extends CustomPainter {
     final plotW = plan.brief.width;
     final plotL = plan.brief.length;
     final floors = plan.floors.length;
-    const floorH = 10.2;
-    final gap = explode * 11.0;
+    final floorH = plan.brief.ceilingHeightFt;
+    final plinthH = plan.brief.plinthHeightFt;
+    final gap = explode * 10.0;
+    final isUnder = viewMode == 'under';
+    final isFrame = viewMode == 'frame';
+    final isDollhouse = viewMode == 'dollhouse' || explode > 0.14;
 
-    final maxSpan = max(max(plotW, plotL), floors * (floorH + gap));
-    final s = (min(size.width, size.height) * 0.56 * zoom) / max(28.0, maxSpan);
+    final maxSpan = max(max(plotW, plotL), (floors * (floorH + gap)) + (isUnder ? 12 : 4));
+    final s = (min(size.width, size.height) * 0.56 * zoom) / max(22.0, maxSpan);
     final cx = size.width / 2;
-    final cy = size.height * 0.62 + explode * 20;
+    final cy = size.height * (isUnder ? 0.50 : 0.62) + explode * 18;
 
     final cosY = cos(yaw), sinY = sin(yaw);
     final cosP = cos(pitch), sinP = sin(pitch);
@@ -62,8 +64,8 @@ class House3DPainter extends CustomPainter {
       return (Offset(cx + rx * s, cy + (ry * sinP - z * cosP) * s), ry * cosP + z * sinP);
     }
 
-    final faces = <_Face3D>[];
-    void pushQuad(List<List<double>> pts, Color col, Color? stroke) {
+    final polys = <_Poly3D>[];
+    void quad(List<List<double>> pts, Color col, Color? stroke, [double sw = 0.7]) {
       final p2 = <Offset>[];
       var d = 0.0;
       for (final p in pts) {
@@ -71,89 +73,171 @@ class House3DPainter extends CustomPainter {
         p2.add(r.$1);
         d += r.$2;
       }
-      faces.add(_Face3D(p2, d / pts.length, col, stroke));
+      polys.add(_Poly3D(p2, d / pts.length, col, stroke, sw));
     }
 
     final sx = cos(sunAngle), sy = sin(sunAngle);
-    void addBox(double x0, double y0, double z0, double x1, double y1, double z1, Color base, Color? stroke) {
-      pushQuad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], _shade(base, 1.04), stroke);
-      pushQuad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], _shade(base, (0.88 + sy * 0.14).clamp(0.68, 1.06)), stroke);
-      pushQuad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], _shade(base, (0.76 - sy * 0.12).clamp(0.60, 1.00)), stroke);
-      pushQuad([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], _shade(base, (0.84 + sx * 0.14).clamp(0.66, 1.04)), stroke);
-      pushQuad([[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], _shade(base, (0.72 - sx * 0.12).clamp(0.58, 0.98)), stroke);
+    void box(double x0, double y0, double z0, double x1, double y1, double z1, Color base, Color? stroke, [double sw = 0.7]) {
+      quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], _shade(base, 1.06), stroke, sw);
+      quad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], _shade(base, (0.90 + sy * 0.14).clamp(0.70, 1.06)), stroke, sw);
+      quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], _shade(base, (0.76 - sy * 0.12).clamp(0.60, 1.00)), stroke, sw);
+      quad([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], _shade(base, (0.84 + sx * 0.14).clamp(0.66, 1.04)), stroke, sw);
+      quad([[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], _shade(base, (0.72 - sx * 0.12).clamp(0.56, 0.96)), stroke, sw);
     }
 
     final hw = plotW / 2, hl = plotL / 2;
-    addBox(-hw, -hl, -1.2, hw, hl, 0, isDark ? const Color(0xFF253230) : const Color(0xFFDDE4E0), isDark ? const Color(0xFF3A4D49) : const Color(0xFFBFCAC5));
-    pushQuad([[-hw - 3, hl + 1.5, -0.8], [hw + 3, hl + 1.5, -0.8], [hw + 3, hl + 8.5, -0.8], [-hw - 3, hl + 8.5, -0.8]], isDark ? const Color(0xFF1A2324) : const Color(0xFFCBD5D2), null);
+    final sub = computeSubstructure(plan);
 
-    const roomCols = {
-      'living': Color(0xFF8BD8BF), 'master': Color(0xFF93C5FD), 'bedroom': Color(0xFFA5B4FC),
-      'guest': Color(0xFF7DD3FC), 'kitchen': Color(0xFFFCD34D), 'dining': Color(0xFFFDBA74),
-      'bath': Color(0xFF67E8F9), 'pooja': Color(0xFFFDE047), 'stair': Color(0xFFCBD5E1),
-      'parking': Color(0xFF94A3B8), 'garden': Color(0xFF4ADE80), 'courtyard': Color(0xFFA3E635),
-    };
+    // ── MODE: EXPLORE UNDER THE HOUSE (Foundation X-Ray!) ──
+    if (isUnder) {
+      final fDepth = sub.footingDepthFt;
+      // Translucent soil excavation block
+      box(-hw - 1, -hl - 1, -fDepth - 1.5, hw + 1, hl + 1, 0, const Color(0x558B5E3C), const Color(0x886B4226), 0.9);
+      // Ground datum plane
+      quad([[-hw - 1.5, -hl - 1.5, 0], [hw + 1.5, -hl - 1.5, 0], [hw + 1.5, hl + 1.5, 0], [-hw - 1.5, hl + 1.5, 0]], const Color(0x3316A34A), const Color(0xFF15803D), 1.2);
 
-    for (var fi = 0; fi < floors; fi++) {
-      final fl = plan.floors[fi];
-      final z0 = fi * (floorH + gap);
-      final bx0 = fl.bx - hw, by0 = fl.by - hl;
-      final bx1 = bx0 + fl.bw, by1 = by0 + fl.bh;
-      addBox(bx0 - 0.5, by0 - 0.5, z0, bx1 + 0.5, by1 + 0.5, z0 + 0.9, isDark ? const Color(0xFF3A4847) : const Color(0xFFD2DBD7), isDark ? const Color(0xFF1E2827) : const Color(0xFFB2BEB8));
-
-      final solid = explode < 0.16;
-      for (final r in fl.rooms) {
-        final rx0 = r.x - hw, ry0 = r.y - hl;
-        final rx1 = rx0 + r.w, ry1 = ry0 + r.h;
-        if (r.type == 'garden' || r.type == 'courtyard') {
-          pushQuad([[rx0, ry0, z0 + 1.0], [rx1, ry0, z0 + 1.0], [rx1, ry1, z0 + 1.0], [rx0, ry1, z0 + 1.0]], roomCols[r.type]!, const Color(0xFF65A30D));
-          continue;
-        }
-        final hBox = solid ? floorH - 0.9 : 4.2;
-        final c = solid ? (isDark ? const Color(0xFF4A5A5D) : st.wall) : (roomCols[r.type] ?? const Color(0xFFCBD5E1));
-        addBox(rx0 + 0.2, ry0 + 0.2, z0 + 0.9, rx1 - 0.2, ry1 - 0.2, z0 + 0.9 + hBox, c, isDark ? const Color(0xFF1E2A2A) : const Color(0xFFABB5B2));
+      // Isolated RCC Footings + Pedestals + Columns
+      final gf = plan.floors.first;
+      for (final col in gf.columns) {
+        final cx0 = col.x - hw, cy0 = col.y - hl;
+        // PCC bed
+        box(cx0 - 2.1, cy0 - 2.1, -fDepth - 0.5, cx0 + 2.1, cy0 + 2.1, -fDepth, const Color(0xFF94A3B8), const Color(0xFF475569));
+        // RCC footing pad
+        box(cx0 - 1.7, cy0 - 1.7, -fDepth, cx0 + 1.7, cy0 + 1.7, -fDepth + 1.3, const Color(0xFF64748B), const Color(0xFF1E293B));
+        // Column pedestal rising to plinth
+        box(cx0 - 0.45, cy0 - 0.45, -fDepth + 1.3, cx0 + 0.45, cy0 + 0.45, plinthH, const Color(0xFF475569), const Color(0xFF0F172A));
       }
 
-      if (fi == floors - 1 && explode < 0.24) {
-        final rz = z0 + floorH;
-        addBox(bx0 - 1.0, by0 - 1.0, rz, bx1 + 1.0, by1 + 1.0, rz + 0.9, st.parapet, const Color(0xFF334155));
-        addBox(bx0 - 0.3, by0 - 0.3, rz + 0.9, bx1 + 0.3, by0 + 0.3, rz + 2.6, st.wall, const Color(0xFF64748B));
-        addBox(bx0 - 0.3, by1 - 0.3, rz + 0.9, bx1 + 0.3, by1 + 0.3, rz + 2.6, st.wall, const Color(0xFF64748B));
-        addBox(bx0 + 1.2, by0 + 2, rz + 0.9, bx0 + min(8.0, fl.bw * 0.3), by0 + min(11.0, fl.bh * 0.3), rz + 7.2, st.wall, const Color(0xFF64748B));
-        if (plan.brief.extras['solar'] == true) {
-          final px0 = bx0 + fl.bw * 0.45, py0 = by0 + fl.bh * 0.28;
-          for (var k = 0; k < 3; k++) {
-            pushQuad(
-              [[px0 + k * 4.2, py0, rz + 1.3], [px0 + k * 4.2 + 3.4, py0, rz + 1.3], [px0 + k * 4.2 + 3.4, py0 + 6.2, rz + 3.0], [px0 + k * 4.2, py0 + 6.2, rz + 3.0]],
-              const Color(0xFF173B6E),
-              const Color(0xFF93C5FD),
-            );
+      // Plinth beam perimeter
+      final bx0 = gf.bx - hw, by0 = gf.by - hl, bx1 = bx0 + gf.bw, by1 = by0 + gf.bh;
+      box(bx0 - 0.4, by0 - 0.4, 0, bx1 + 0.4, by0 + 0.4, 1.2, const Color(0xFF334155), const Color(0xFF0F172A));
+      box(bx0 - 0.4, by1 - 0.4, 0, bx1 + 0.4, by1 + 0.4, 1.2, const Color(0xFF334155), const Color(0xFF0F172A));
+      box(bx0 - 0.4, by0, 0, bx0 + 0.4, by1, 1.2, const Color(0xFF334155), const Color(0xFF0F172A));
+      box(bx1 - 0.4, by0, 0, bx1 + 0.4, by1, 1.2, const Color(0xFF334155), const Color(0xFF0F172A));
+
+      // Underground Water Sump Tank (Front Right, glowing blue!)
+      box(bx1 - 6.5, by1 - 5.5, -fDepth + 0.2, bx1 - 1.0, by1 - 1.0, -0.2, const Color(0xDD0284C7), const Color(0xFF0C4A6E), 1.1);
+      // 3-Chamber Septic Tank (Rear Left, amber!)
+      box(bx0 + 1.0, by0 + 1.0, -fDepth + 0.3, bx0 + 6.8, by0 + 4.5, -0.2, const Color(0xDDD97706), const Color(0xFF78350F), 1.1);
+
+      // Ghost outline of ground floor above plinth
+      quad([[bx0, by0, plinthH], [bx1, by0, plinthH], [bx1, by1, plinthH], [bx0, by1, plinthH]], const Color(0x280F766E), const Color(0xFF0F766E), 1.4);
+    }
+    // ── MODES: EXTERIOR / DOLLHOUSE / RCC FRAME ──
+    else {
+      // Plot lawn/paving base + road
+      box(-hw - 1.5, -hl - 1.5, -1.0, hw + 1.5, hl + 1.5, 0, isDark ? const Color(0xFF21312C) : const Color(0xFFD6E4D9), isDark ? const Color(0xFF364B44) : const Color(0xFFAABDAE));
+      quad([[-hw - 3, hl + 2, -0.6], [hw + 3, hl + 2, -0.6], [hw + 3, hl + 8.5, -0.6], [-hw - 3, hl + 8.5, -0.6]], isDark ? const Color(0xFF1A2226) : const Color(0xFFC5CFD3), null);
+
+      const roomCols = {
+        'living': Color(0xFF8BD8BF), 'drawing': Color(0xFF5EEAD4), 'master': Color(0xFF93C5FD),
+        'bedroom': Color(0xFFA5B4FC), 'guest': Color(0xFF7DD3FC), 'kitchen': Color(0xFFFCD34D),
+        'dining': Color(0xFFFDBA74), 'bath': Color(0xFF67E8F9), 'wc': Color(0xFF38BDF8),
+        'pooja': Color(0xFFFDE047), 'shop': Color(0xFFFB923C), 'stair': Color(0xFFCBD5E1),
+        'parking': Color(0xFF94A3B8), 'garden': Color(0xFF4ADE80), 'ots': Color(0xFFFEF08A),
+      };
+
+      for (var fi = 0; fi < floors; fi++) {
+        final fl = plan.floors[fi];
+        final z0 = (fi == 0 ? 0.0 : plinthH) + fi * (floorH + gap);
+        final bx0 = fl.bx - hw, by0 = fl.by - hl, bx1 = bx0 + fl.bw, by1 = by0 + fl.bh;
+
+        // Slab deck
+        box(bx0 - 0.5, by0 - 0.5, z0, bx1 + 0.5, by1 + 0.5, z0 + (fi == 0 ? plinthH : 0.8), isDark ? const Color(0xFF384748) : const Color(0xFFCFD8D4), const Color(0xFF64748B));
+        final zWall = z0 + (fi == 0 ? plinthH : 0.8);
+
+        if (isFrame) {
+          for (final col in fl.columns) {
+            final cx0 = col.x - hw, cy0 = col.y - hl;
+            box(cx0 - 0.4, cy0 - 0.4, zWall, cx0 + 0.4, cy0 + 0.4, zWall + floorH, const Color(0xFF64748B), const Color(0xFF1E293B));
+          }
+        } else if (!isDollhouse) {
+          // Clean cohesive exterior envelope box per floor (fixes roof-slicing glitches!)
+          final extColor = isDark ? const Color(0xFF39464D) : st.wall;
+          box(bx0, by0, zWall, bx1, by1, zWall + floorH - 0.6, extColor, const Color(0xFF7B8B94), 0.9);
+
+          // Front facade features: door / shop shutter / glass windows / balcony rail
+          if (fi == 0 && plan.brief.extras['shop'] == true) {
+            final sw = min(fl.bw * 0.55, plan.brief.shopWidthFt);
+            quad([[bx0 + 0.6, by1 + 0.08, zWall + 0.2], [bx0 + sw, by1 + 0.08, zWall + 0.2], [bx0 + sw, by1 + 0.08, zWall + 7.4], [bx0 + 0.6, by1 + 0.08, zWall + 7.4]], const Color(0xFFEA580C), const Color(0xFF7C2D12), 1.0);
+          } else if (fi == 0 && plan.brief.extras['parking'] == true) {
+            quad([[bx0 + 1.0, by1 + 0.08, zWall + 0.2], [bx0 + fl.bw * 0.44, by1 + 0.08, zWall + 0.2], [bx0 + fl.bw * 0.44, by1 + 0.08, zWall + 7.2], [bx0 + 1.0, by1 + 0.08, zWall + 7.2]], const Color(0xFF334155), const Color(0xFF0F172A), 1.0);
+          }
+          // Main Teak Entrance Door
+          quad([[bx1 - 4.4, by1 + 0.08, zWall + 0.1], [bx1 - 1.2, by1 + 0.08, zWall + 0.1], [bx1 - 1.2, by1 + 0.08, zWall + 7.2], [bx1 - 4.4, by1 + 0.08, zWall + 7.2]], const Color(0xFF7C4A21), const Color(0xFF451A03), 1.0);
+
+          // Glazed windows on front & right sides
+          final wCount = fl.bw >= 18 ? 2 : 1;
+          for (var w = 0; w < wCount; w++) {
+            final wx0 = bx0 + 2.0 + w * ((fl.bw - 6.0) / max(1, wCount));
+            final wx1 = min(bx1 - 5.2, wx0 + 4.2);
+            if (fi > 0 || wx1 > wx0 + 1.5) {
+              final g0 = fi == 0 ? bx1 - 9.0 : wx0;
+              final g1 = fi == 0 ? bx1 - 5.0 : wx0 + 4.0;
+              quad([[g0, by1 + 0.09, zWall + 3.0], [g1, by1 + 0.09, zWall + 3.0], [g1, by1 + 0.09, zWall + 7.4], [g0, by1 + 0.09, zWall + 7.4]], const Color(0xCC38BDF8), const Color(0xFF0F172A), 1.1);
+            }
+          }
+          if (fi > 0 && plan.brief.extras['balcony'] == true) {
+            box(bx0 - 0.3, by1, zWall, bx1 + 0.3, by1 + 2.6, zWall + 0.5, st.parapet, const Color(0xFF1E293B));
+            quad([[bx0, by1 + 2.55, zWall + 0.5], [bx1, by1 + 2.55, zWall + 0.5], [bx1, by1 + 2.55, zWall + 3.2], [bx0, by1 + 2.55, zWall + 3.2]], const Color(0x667DD3FC), st.trim, 1.3);
+          }
+        } else {
+          // Dollhouse color-coded room walls (open roof!)
+          for (final r in fl.rooms) {
+            final rx0 = r.x - hw, ry0 = r.y - hl, rx1 = rx0 + r.w, ry1 = ry0 + r.h;
+            if (r.type == 'ots' || r.type == 'garden' || r.type == 'courtyard') {
+              quad([[rx0, ry0, zWall + 0.1], [rx1, ry0, zWall + 0.1], [rx1, ry1, zWall + 0.1], [rx0, ry1, zWall + 0.1]], roomCols[r.type]!, const Color(0xFF65A30D));
+            } else {
+              box(rx0 + 0.15, ry0 + 0.15, zWall, rx1 - 0.15, ry1 - 0.15, zWall + 4.4, roomCols[r.type] ?? const Color(0xFFCBD5E1), const Color(0xFF334155), 0.7);
+            }
+          }
+        }
+
+        // Top Roof + Parapet + Stair Mumty + Solar Panels (only on top floor exterior/frame)
+        if (fi == floors - 1 && !isDollhouse) {
+          final rz = zWall + floorH - 0.5;
+          box(bx0 - 0.8, by0 - 0.8, rz, bx1 + 0.8, by1 + 0.8, rz + 0.8, st.parapet, const Color(0xFF0F172A));
+          box(bx0 + 1.0, by0 + 1.5, rz + 0.8, bx0 + min(6.8, fl.bw * 0.34), by0 + min(9.5, fl.bh * 0.32), rz + 6.8, st.wall, const Color(0xFF64748B));
+          if (plan.brief.extras['solar'] == true) {
+            for (var k = 0; k < 3; k++) {
+              final px0 = bx0 + fl.bw * 0.44 + k * 3.8;
+              if (px0 + 3.0 < bx1) {
+                quad([[px0, by0 + 3, rz + 1.2], [px0 + 3.0, by0 + 3, rz + 1.2], [px0 + 3.0, by0 + 8.5, rz + 2.8], [px0, by0 + 8.5, rz + 2.8]], const Color(0xFF173B6E), const Color(0xFF93C5FD), 0.9);
+              }
+            }
           }
         }
       }
     }
 
-    faces.sort((a, b) => a.depth.compareTo(b.depth));
-    for (final f in faces) {
-      final path = Path()..moveTo(f.pts[0].dx, f.pts[0].dy);
-      for (var i = 1; i < f.pts.length; i++) {
-        path.lineTo(f.pts[i].dx, f.pts[i].dy);
+    polys.sort((a, b) => a.depth.compareTo(b.depth));
+    for (final p in polys) {
+      final path = Path()..moveTo(p.pts[0].dx, p.pts[0].dy);
+      for (var i = 1; i < p.pts.length; i++) {
+        path.lineTo(p.pts[i].dx, p.pts[i].dy);
       }
       path.close();
-      canvas.drawPath(path, Paint()..color = f.color);
-      if (f.stroke != null) {
-        canvas.drawPath(path, Paint()..color = f.stroke!..style = PaintingStyle.stroke..strokeWidth = 0.7);
+      canvas.drawPath(path, Paint()..color = p.color);
+      if (p.stroke != null) {
+        canvas.drawPath(path, Paint()..color = p.stroke!..style = PaintingStyle.stroke..strokeWidth = p.sw);
       }
     }
 
+    // Crisp Legend Banner
+    final banner = isUnder
+        ? 'UNDER HOUSE X-RAY · Footing -${sub.footingDepthFt.toStringAsFixed(1)}ft · Sump ${sub.sumpCapacityL}L (Blue) · Septic (Amber)'
+        : isDollhouse
+            ? 'DOLLHOUSE VIEW · Drag to orbit · Tap colors to compare rooms'
+            : isFrame
+                ? 'RCC FRAME · ${sub.columnSizeStr} Columns · ${sub.slabThicknessIn}" Slab'
+                : '3D EXTERIOR · ${floors == 1 ? "G" : "G+${floors - 1}"} · Drag to orbit';
     final tp = TextPainter(
-      text: TextSpan(
-        text: 'Drag to orbit · ${floors == 1 ? "G" : "G+${floors - 1}"} · ARD Corp',
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: isDark ? const Color(0xAAFFFFFF) : const Color(0xAA1E293B)),
-      ),
+      text: TextSpan(text: banner, style: TextStyle(fontSize: 9.8, fontWeight: FontWeight.w700, color: isDark ? Colors.white70 : const Color(0xFF1E293B))),
       textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, const Offset(14, 14));
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: size.width - 24);
+    tp.paint(canvas, const Offset(12, 12));
   }
 
   @override

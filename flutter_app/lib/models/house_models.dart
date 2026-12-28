@@ -1,27 +1,56 @@
 class HouseBrief {
   HouseBrief({
-    this.width = 30,
-    this.length = 45,
+    this.width = 21,
+    this.length = 30,
     this.city = 'delhi',
     this.facing = 'E',
-    this.bhk = 3,
+    this.bhk = 2,
     this.floors = 2,
     this.quality = 'standard',
-    this.masonry = 'aac',
-    this.setbackPreset = 'standard',
+    this.masonry = 'brick',
+    this.setbackPreset = 'compact',
     this.style = 'modern',
     this.includeExtras = true,
+    this.washroomMode = 'separate', // 'combined' | 'separate' | 'both'
+    this.kitchenStyle = 'lshape',   // 'standard' | 'open' | 'lshape' | 'parallel'
+    this.drawingHallMode = 'combined', // 'combined' | 'separate'
+    this.outerWallIn = 9.0,         // 9.0" | 8.0" | 4.5"
+    this.innerWallIn = 4.5,         // 4.5" | 4.0" | 6.0"
+    this.brickPreset = 'red_std',   // 'red_std' | 'red_mod' | 'fly_ash' | 'aac_150' | 'aac_100'
+    this.brickLenMm = 230,
+    this.brickWidMm = 115,
+    this.brickHgtMm = 75,
+    this.mortarRatio = '1:6',       // '1:4' | '1:5' | '1:6'
+    this.soilType = 'medium',       // 'hard' | 'medium' | 'soft' | 'black_cotton'
+    this.seismicZone = 'III',       // 'II' | 'III' | 'IV' | 'V'
+    this.plinthHeightFt = 2.5,
+    this.ceilingHeightFt = 10.0,
+    this.footingDepthFt = 5.0,
+    this.shopWidthFt = 9.0,
+    this.shopDepthFt = 10.0,
+    this.stairSide = 'left',        // 'left' | 'right'
+    this.mainEntrancePos = 'center', // 'left' | 'center' | 'right'
+    this.unit = 'ft',               // 'ft' | 'm' | 'gaj'
+    this.catalogId,
     Map<String, bool>? extras,
   }) : extras = extras ??
             {
               'parking': true,
+              'bikeParking': true,
               'pooja': true,
               'garden': false,
               'courtyard': false,
+              'ots': true,
               'balcony': true,
               'study': false,
+              'shop': false,
+              'drawing': false,
+              'store': false,
+              'utility': false,
               'lift': false,
               'solar': false,
+              'rainwater': true,
+              'terraceGarden': false,
             };
 
   double width;
@@ -35,6 +64,27 @@ class HouseBrief {
   String setbackPreset;
   String style;
   bool includeExtras;
+  String washroomMode;
+  String kitchenStyle;
+  String drawingHallMode;
+  double outerWallIn;
+  double innerWallIn;
+  String brickPreset;
+  double brickLenMm;
+  double brickWidMm;
+  double brickHgtMm;
+  String mortarRatio;
+  String soilType;
+  String seismicZone;
+  double plinthHeightFt;
+  double ceilingHeightFt;
+  double footingDepthFt;
+  double shopWidthFt;
+  double shopDepthFt;
+  String stairSide;
+  String mainEntrancePos;
+  String unit;
+  String? catalogId;
   Map<String, bool> extras;
 
   HouseBrief copy() => HouseBrief(
@@ -49,6 +99,27 @@ class HouseBrief {
         setbackPreset: setbackPreset,
         style: style,
         includeExtras: includeExtras,
+        washroomMode: washroomMode,
+        kitchenStyle: kitchenStyle,
+        drawingHallMode: drawingHallMode,
+        outerWallIn: outerWallIn,
+        innerWallIn: innerWallIn,
+        brickPreset: brickPreset,
+        brickLenMm: brickLenMm,
+        brickWidMm: brickWidMm,
+        brickHgtMm: brickHgtMm,
+        mortarRatio: mortarRatio,
+        soilType: soilType,
+        seismicZone: seismicZone,
+        plinthHeightFt: plinthHeightFt,
+        ceilingHeightFt: ceilingHeightFt,
+        footingDepthFt: footingDepthFt,
+        shopWidthFt: shopWidthFt,
+        shopDepthFt: shopDepthFt,
+        stairSide: stairSide,
+        mainEntrancePos: mainEntrancePos,
+        unit: unit,
+        catalogId: catalogId,
         extras: Map<String, bool>.from(extras),
       );
 
@@ -64,24 +135,64 @@ class HouseBrief {
         'setbackPreset': setbackPreset,
         'style': style,
         'includeExtras': includeExtras,
+        'washroomMode': washroomMode,
+        'kitchenStyle': kitchenStyle,
+        'drawingHallMode': drawingHallMode,
+        'outerWallIn': outerWallIn,
+        'innerWallIn': innerWallIn,
+        'brickPreset': brickPreset,
+        'brickLenMm': brickLenMm,
+        'brickWidMm': brickWidMm,
+        'brickHgtMm': brickHgtMm,
+        'mortarRatio': mortarRatio,
+        'soilType': soilType,
+        'seismicZone': seismicZone,
+        'plinthHeightFt': plinthHeightFt,
+        'ceilingHeightFt': ceilingHeightFt,
+        'footingDepthFt': footingDepthFt,
+        'shopWidthFt': shopWidthFt,
+        'shopDepthFt': shopDepthFt,
+        'stairSide': stairSide,
+        'mainEntrancePos': mainEntrancePos,
+        'unit': unit,
+        'catalogId': catalogId,
         'extras': extras,
       };
 
   factory HouseBrief.fromJson(Map<String, dynamic> j) => HouseBrief(
-        width: (j['width'] as num?)?.toDouble() ?? 30,
-        length: (j['length'] as num?)?.toDouble() ?? 45,
+        width: (j['width'] as num?)?.toDouble() ?? 21,
+        length: (j['length'] as num?)?.toDouble() ?? 30,
         city: j['city'] as String? ?? 'delhi',
         facing: j['facing'] as String? ?? 'E',
-        bhk: (j['bhk'] as num?)?.toInt() ?? 3,
+        bhk: (j['bhk'] as num?)?.toInt() ?? 2,
         floors: (j['floors'] as num?)?.toInt() ?? 2,
         quality: j['quality'] as String? ?? 'standard',
-        masonry: j['masonry'] as String? ?? 'aac',
-        setbackPreset: j['setbackPreset'] as String? ?? 'standard',
+        masonry: j['masonry'] as String? ?? 'brick',
+        setbackPreset: j['setbackPreset'] as String? ?? 'compact',
         style: j['style'] as String? ?? 'modern',
         includeExtras: j['includeExtras'] as bool? ?? true,
-        extras: (j['extras'] as Map?)?.map(
-              (k, v) => MapEntry(k.toString(), v == true),
-            ),
+        washroomMode: j['washroomMode'] as String? ?? 'separate',
+        kitchenStyle: j['kitchenStyle'] as String? ?? 'lshape',
+        drawingHallMode: j['drawingHallMode'] as String? ?? 'combined',
+        outerWallIn: (j['outerWallIn'] as num?)?.toDouble() ?? 9.0,
+        innerWallIn: (j['innerWallIn'] as num?)?.toDouble() ?? 4.5,
+        brickPreset: j['brickPreset'] as String? ?? 'red_std',
+        brickLenMm: (j['brickLenMm'] as num?)?.toDouble() ?? 230,
+        brickWidMm: (j['brickWidMm'] as num?)?.toDouble() ?? 115,
+        brickHgtMm: (j['brickHgtMm'] as num?)?.toDouble() ?? 75,
+        mortarRatio: j['mortarRatio'] as String? ?? '1:6',
+        soilType: j['soilType'] as String? ?? 'medium',
+        seismicZone: j['seismicZone'] as String? ?? 'III',
+        plinthHeightFt: (j['plinthHeightFt'] as num?)?.toDouble() ?? 2.5,
+        ceilingHeightFt: (j['ceilingHeightFt'] as num?)?.toDouble() ?? 10.0,
+        footingDepthFt: (j['footingDepthFt'] as num?)?.toDouble() ?? 5.0,
+        shopWidthFt: (j['shopWidthFt'] as num?)?.toDouble() ?? 9.0,
+        shopDepthFt: (j['shopDepthFt'] as num?)?.toDouble() ?? 10.0,
+        stairSide: j['stairSide'] as String? ?? 'left',
+        mainEntrancePos: j['mainEntrancePos'] as String? ?? 'center',
+        unit: j['unit'] as String? ?? 'ft',
+        catalogId: j['catalogId'] as String?,
+        extras: (j['extras'] as Map?)?.map((k, v) => MapEntry(k.toString(), v == true)),
       );
 }
 
@@ -104,7 +215,7 @@ class RoomVastu {
 
   final String zone;
   final String deity;
-  final String status; // good, warn, risk
+  final String status;
   final int score;
   final String note;
 }
@@ -120,6 +231,8 @@ class RoomRect {
     required this.floor,
     required this.doorWall,
     required this.winWalls,
+    this.isMainEntrance = false,
+    this.labelOverride,
   });
 
   final String id;
@@ -131,6 +244,8 @@ class RoomRect {
   final int floor;
   final String doorWall;
   final List<String> winWalls;
+  final bool isMainEntrance;
+  final String? labelOverride;
 
   int get area => (w * h).round();
   RoomVastu? vastu;
@@ -139,9 +254,10 @@ class RoomRect {
 }
 
 class GridColumn {
-  const GridColumn(this.x, this.y);
+  const GridColumn(this.x, this.y, {this.sizeIn = 9});
   final double x;
   final double y;
+  final int sizeIn;
 }
 
 class FloorLayout {
@@ -186,6 +302,7 @@ class HousePlan {
     required this.nbcScore,
     required this.nbcPass,
     required this.nbcTotal,
+    this.title,
   });
 
   final String id;
@@ -200,6 +317,106 @@ class HousePlan {
   final int nbcScore;
   final int nbcPass;
   final int nbcTotal;
+  final String? title;
+}
+
+class WallBrickReport {
+  const WallBrickReport({
+    required this.outerWallLenFt,
+    required this.innerWallLenFt,
+    required this.grossWallAreaSqFt,
+    required this.netWallAreaSqFt,
+    required this.masonryVolCft,
+    required this.brickCount,
+    required this.wastageCount,
+    required this.totalBricks,
+    required this.cementBagsMortar,
+    required this.sandCftMortar,
+    required this.coursesCount,
+    required this.bricksPerSqFt9In,
+    required this.bricksPerSqFt4In,
+    required this.estimatedWallCost,
+    required this.plasterAreaSqFt,
+    required this.puttyKg,
+    required this.paintLitres,
+  });
+
+  final double outerWallLenFt;
+  final double innerWallLenFt;
+  final double grossWallAreaSqFt;
+  final double netWallAreaSqFt;
+  final double masonryVolCft;
+  final int brickCount;
+  final int wastageCount;
+  final int totalBricks;
+  final int cementBagsMortar;
+  final int sandCftMortar;
+  final int coursesCount;
+  final double bricksPerSqFt9In;
+  final double bricksPerSqFt4In;
+  final double estimatedWallCost;
+  final int plasterAreaSqFt;
+  final int puttyKg;
+  final int paintLitres;
+}
+
+class SubstructureReport {
+  const SubstructureReport({
+    required this.footingCount,
+    required this.footingSizeFt,
+    required this.footingDepthFt,
+    required this.excavationCft,
+    required this.pccCft,
+    required this.rccFootingCft,
+    required this.plinthBeamLenFt,
+    required this.plinthHeightFt,
+    required this.columnSizeStr,
+    required this.columnRebarStr,
+    required this.slabThicknessIn,
+    required this.sumpCapacityL,
+    required this.septicSizeStr,
+    required this.steelTotalKg,
+    required this.cementTotalBags,
+    required this.antiTermiteSqFt,
+    required this.dpcSqFt,
+    required this.estimatedSubCost,
+  });
+
+  final int footingCount;
+  final String footingSizeFt;
+  final double footingDepthFt;
+  final int excavationCft;
+  final int pccCft;
+  final int rccFootingCft;
+  final int plinthBeamLenFt;
+  final double plinthHeightFt;
+  final String columnSizeStr;
+  final String columnRebarStr;
+  final double slabThicknessIn;
+  final int sumpCapacityL;
+  final String septicSizeStr;
+  final int steelTotalKg;
+  final int cementTotalBags;
+  final int antiTermiteSqFt;
+  final int dpcSqFt;
+  final double estimatedSubCost;
+}
+
+class DoorWindowEntry {
+  const DoorWindowEntry({
+    required this.code,
+    required this.label,
+    required this.sizeFt,
+    required this.qty,
+    required this.sillFt,
+    required this.material,
+  });
+  final String code;
+  final String label;
+  final String sizeFt;
+  final int qty;
+  final String sillFt;
+  final String material;
 }
 
 class BoqItem {
@@ -313,8 +530,30 @@ class SavedPlanEntry {
         savedAt: j['savedAt'] as String? ?? '',
         variantId: j['variantId'] as String? ?? 'balanced',
         vastuScore: (j['vastuScore'] as num?)?.toInt() ?? 80,
-        totalBuiltUp: (j['totalBuiltUp'] as num?)?.toInt() ?? 1500,
-        cost: (j['cost'] as num?)?.toDouble() ?? 3000000,
+        totalBuiltUp: (j['totalBuiltUp'] as num?)?.toInt() ?? 900,
+        cost: (j['cost'] as num?)?.toDouble() ?? 2200000,
         brief: HouseBrief.fromJson((j['brief'] as Map).cast<String, dynamic>()),
       );
+}
+
+class CatalogTemplate {
+  const CatalogTemplate({
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.sizeTag,
+    required this.summary,
+    required this.tags,
+    required this.briefBuilder,
+    required this.variantId,
+  });
+
+  final String id;
+  final String code;
+  final String name;
+  final String sizeTag; // '15x30' | '21x30'
+  final String summary;
+  final List<String> tags;
+  final HouseBrief Function() briefBuilder;
+  final String variantId;
 }

@@ -13,6 +13,7 @@ class StudioScreen extends StatefulWidget {
     required this.variants,
     required this.activeVariantIdx,
     required this.onVariantChanged,
+    required this.onQuickTweak,
     required this.lang,
     required this.isDark,
     required this.onSave,
@@ -22,6 +23,7 @@ class StudioScreen extends StatefulWidget {
   final List<HousePlan> variants;
   final int activeVariantIdx;
   final ValueChanged<int> onVariantChanged;
+  final void Function(String action, String value) onQuickTweak;
   final String lang;
   final bool isDark;
   final VoidCallback onSave;
@@ -33,12 +35,54 @@ class StudioScreen extends StatefulWidget {
 
 class _StudioScreenState extends State<StudioScreen> {
   String _submode = '2d'; // 2d, elev, 3d
+  String _mode3d = 'exterior'; // exterior, dollhouse, frame, under
+  bool _nightElev = false;
   int _floorIdx = 0;
   String? _selectedRoomId;
-  bool _dims = true, _furn = true, _vastu = false, _cols = true, _sun = false;
+  bool _dims = true, _area = true, _furn = true, _vastu = false, _cols = true, _sun = false, _mep = false;
+  double _yaw = -0.62, _pitch = 0.54, _zoom = 1.0, _explode = 0.0, _sunAngle = 0.85;
 
-  // 3D state
-  double _yaw = -0.62, _pitch = 0.56, _zoom = 1.0, _explode = 0.0, _sunAngle = 0.8;
+  void _openFullscreen(HousePlan plan, int safeFloor, AppColors c) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (ctx) => Scaffold(
+          backgroundColor: widget.isDark ? const Color(0xFF0E1413) : const Color(0xFFF3F6F5),
+          appBar: AppBar(
+            title: Text('${plan.brief.width.toInt()}×${plan.brief.length.toInt()} ft · ${safeFloor == 0 ? "Ground" : "Floor $safeFloor"}'),
+          ),
+          body: InteractiveViewer(
+            minScale: 1.0,
+            maxScale: 5.0,
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: 0.78,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: CustomPaint(
+                    painter: NakshaPainter(
+                      plan: plan,
+                      floorIdx: safeFloor,
+                      colors: c,
+                      lang: widget.lang,
+                      isDark: widget.isDark,
+                      showDims: true,
+                      showAreaSqFt: true,
+                      showFurn: _furn,
+                      showVastu: _vastu,
+                      showColumns: _cols,
+                      showSun: _sun,
+                      showMep: _mep,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,11 +92,12 @@ class _StudioScreenState extends State<StudioScreen> {
     final fl = plan.floors[safeFloor];
     final est = computeCost(plan.totalBuiltUp, plan.brief);
     final selRoom = fl.rooms.where((r) => r.id == _selectedRoomId).firstOrNull;
+    final b = plan.brief;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
-        // Variant tabs + Save/Share
+        // Variant tabs
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -62,7 +107,7 @@ class _StudioScreenState extends State<StudioScreen> {
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  label: Text('${tr(widget.lang, v.labelKey)} · ${v.vastuScore}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: on ? c.accentInk : c.textSecondary)),
+                  label: Text('${tr(widget.lang, v.labelKey)} · ${v.vastuScore}', style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: on ? c.accentInk : c.textSecondary)),
                   selected: on,
                   selectedColor: c.accent,
                   backgroundColor: c.surface,
@@ -74,16 +119,31 @@ class _StudioScreenState extends State<StudioScreen> {
             }),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
 
-        // Canvas Card
+        // Live AI Copilot Quick-Tweak Bar
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _tweakChip(c, b.extras['shop'] == true ? '✓ Shop' : '+ Shop', b.extras['shop'] == true, () => widget.onQuickTweak('shop', '')),
+              _tweakChip(c, b.washroomMode == 'separate' ? '✓ Sep WC' : 'Sep WC', b.washroomMode == 'separate', () => widget.onQuickTweak('wc', 'separate')),
+              _tweakChip(c, b.extras['ots'] == true ? '✓ OTS' : '+ OTS', b.extras['ots'] == true, () => widget.onQuickTweak('ots', '')),
+              _tweakChip(c, b.floors >= 2 ? '✓ 1st Flr' : '+ 1st Flr', b.floors >= 2, () => widget.onQuickTweak('floor1', '')),
+              _tweakChip(c, '${b.outerWallIn.toInt()}" Wall', b.outerWallIn >= 9, () => widget.onQuickTweak('wall', '')),
+              _tweakChip(c, '⇄ Stair', false, () => widget.onQuickTweak('stair', '')),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Main Canvas Card
         Card(
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              // Submode + Floor pills
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
                 child: Row(
                   children: [
                     Expanded(
@@ -92,85 +152,127 @@ class _StudioScreenState extends State<StudioScreen> {
                         decoration: BoxDecoration(color: c.subtle, borderRadius: BorderRadius.circular(11)),
                         child: Row(
                           children: [
-                            _subBtn(c, '2d', tr(widget.lang, 'mode2D')),
-                            _subBtn(c, 'elev', tr(widget.lang, 'modeElev')),
-                            _subBtn(c, '3d', tr(widget.lang, 'mode3D')),
+                            _subBtn(c, '2d', '2D Naksha'),
+                            _subBtn(c, 'elev', 'Elevation'),
+                            _subBtn(c, '3d', '3D & X-Ray'),
                           ],
                         ),
                       ),
                     ),
+                    if (_submode == '2d')
+                      IconButton(
+                        tooltip: 'Fullscreen Zoom',
+                        icon: Icon(Icons.fullscreen_rounded, color: c.textSecondary, size: 22),
+                        onPressed: () => _openFullscreen(plan, safeFloor, c),
+                      ),
+                    if (_submode == 'elev')
+                      IconButton(
+                        tooltip: 'Day/Night',
+                        icon: Icon(_nightElev ? Icons.light_mode_rounded : Icons.dark_mode_rounded, color: c.textSecondary, size: 20),
+                        onPressed: () => setState(() => _nightElev = !_nightElev),
+                      ),
                   ],
                 ),
               ),
+
               if (_submode == '2d' && plan.floors.length > 1)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  child: Row(
-                    children: List.generate(plan.floors.length, (fi) {
-                      final on = fi == safeFloor;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(99),
-                          onTap: () => setState(() { _floorIdx = fi; _selectedRoomId = null; }),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: on ? c.accentSoft : c.subtle,
-                              borderRadius: BorderRadius.circular(99),
-                              border: Border.all(color: on ? c.accent : Colors.transparent),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: List.generate(plan.floors.length, (fi) {
+                        final on = fi == safeFloor;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(99),
+                            onTap: () => setState(() { _floorIdx = fi; _selectedRoomId = null; }),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                              decoration: BoxDecoration(color: on ? c.accentSoft : c.subtle, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? c.accent : Colors.transparent)),
+                              child: Text(fi == 0 ? 'Ground' : 'Floor $fi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: on ? c.accent : c.textSecondary)),
                             ),
-                            child: Text(fi == 0 ? 'Ground' : 'Floor $fi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: on ? c.accent : c.textSecondary)),
                           ),
-                        ),
-                      );
-                    }),
+                        );
+                      }),
+                    ),
                   ),
                 ),
 
-              // Main Visual Viewport
+              if (_submode == '3d')
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: const [
+                        ('exterior', 'Exterior'), ('dollhouse', 'Dollhouse'), ('frame', 'RCC Frame'), ('under', 'Under House'),
+                      ].map((m) {
+                        final on = _mode3d == m.$1;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(m.$2, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: on ? c.accentInk : c.textSecondary)),
+                            selected: on,
+                            selectedColor: c.accent,
+                            backgroundColor: c.subtle,
+                            showCheckmark: false,
+                            side: BorderSide(color: on ? c.accent : Colors.transparent),
+                            onSelected: (_) => setState(() => _mode3d = m.$1),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+
+              // Viewport (Pinch-to-zoom enabled for 2D!)
               Container(
-                height: 360,
+                height: 390,
                 width: double.infinity,
                 color: c.blueprintBg,
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(6),
                 child: _submode == '2d'
-                    ? LayoutBuilder(
-                        builder: (ctx, box) {
-                          final sz = Size(box.maxWidth, box.maxHeight);
-                          return GestureDetector(
-                            onTapUp: (d) {
-                              final hit = hitTestRoom(d.localPosition, sz, plan, safeFloor);
-                              if (hit != null) setState(() => _selectedRoomId = hit.id);
-                            },
-                            child: CustomPaint(
-                              size: sz,
-                              painter: NakshaPainter(
-                                plan: plan,
-                                floorIdx: safeFloor,
-                                colors: c,
-                                lang: widget.lang,
-                                isDark: widget.isDark,
-                                selectedRoomId: _selectedRoomId,
-                                showDims: _dims,
-                                showFurn: _furn,
-                                showVastu: _vastu,
-                                showColumns: _cols,
-                                showSun: _sun,
+                    ? InteractiveViewer(
+                        minScale: 1.0,
+                        maxScale: 4.0,
+                        child: LayoutBuilder(
+                          builder: (ctx, box) {
+                            final sz = Size(box.maxWidth, box.maxHeight);
+                            return GestureDetector(
+                              onTapUp: (d) {
+                                final hit = hitTestRoom(d.localPosition, sz, plan, safeFloor);
+                                if (hit != null) setState(() => _selectedRoomId = hit.id);
+                              },
+                              child: CustomPaint(
+                                size: sz,
+                                painter: NakshaPainter(
+                                  plan: plan,
+                                  floorIdx: safeFloor,
+                                  colors: c,
+                                  lang: widget.lang,
+                                  isDark: widget.isDark,
+                                  selectedRoomId: _selectedRoomId,
+                                  showDims: _dims,
+                                  showAreaSqFt: _area,
+                                  showFurn: _furn,
+                                  showVastu: _vastu,
+                                  showColumns: _cols,
+                                  showSun: _sun,
+                                  showMep: _mep,
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       )
                     : _submode == 'elev'
-                        ? CustomPaint(
-                            size: Size.infinite,
-                            painter: ElevationPainter(plan: plan, isDark: widget.isDark),
-                          )
+                        ? CustomPaint(size: Size.infinite, painter: ElevationPainter(plan: plan, isDark: widget.isDark, nightMode: _nightElev))
                         : GestureDetector(
                             onPanUpdate: (d) => setState(() {
                               _yaw += d.delta.dx * 0.01;
-                              _pitch = (_pitch + d.delta.dy * 0.008).clamp(0.24, 1.18);
+                              _pitch = (_pitch + d.delta.dy * 0.008).clamp(0.22, 1.18);
                             }),
                             child: CustomPaint(
                               size: Size.infinite,
@@ -182,12 +284,12 @@ class _StudioScreenState extends State<StudioScreen> {
                                 explode: _explode,
                                 sunAngle: _sunAngle,
                                 isDark: widget.isDark,
+                                viewMode: _mode3d,
                               ),
                             ),
                           ),
               ),
 
-              // Bottom contextual layer bar / 3D sliders
               if (_submode == '2d')
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -195,46 +297,39 @@ class _StudioScreenState extends State<StudioScreen> {
                   child: Row(
                     children: [
                       _layerChip(c, 'Dims', _dims, () => setState(() => _dims = !_dims)),
+                      _layerChip(c, 'sq ft', _area, () => setState(() => _area = !_area)),
                       _layerChip(c, 'Furniture', _furn, () => setState(() => _furn = !_furn)),
-                      _layerChip(c, 'Vastu Grid', _vastu, () => setState(() => _vastu = !_vastu)),
+                      _layerChip(c, 'Vastu', _vastu, () => setState(() => _vastu = !_vastu)),
                       _layerChip(c, 'Columns', _cols, () => setState(() => _cols = !_cols)),
-                      _layerChip(c, 'Sun Path', _sun, () => setState(() => _sun = !_sun)),
+                      _layerChip(c, 'MEP', _mep, () => setState(() => _mep = !_mep)),
+                      _layerChip(c, 'Sun', _sun, () => setState(() => _sun = !_sun)),
                     ],
                   ),
                 ),
               if (_submode == '3d')
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 10, 8),
                   child: Row(
                     children: [
-                      Text(tr(widget.lang, 'explode'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                      Text('Explode', style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w600, color: c.textSecondary)),
                       Expanded(child: Slider(value: _explode, onChanged: (v) => setState(() => _explode = v))),
-                      Text(tr(widget.lang, 'sun'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                      Text('Sun', style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w600, color: c.textSecondary)),
                       Expanded(child: Slider(value: _sunAngle, min: 0, max: 6.28, onChanged: (v) => setState(() => _sunAngle = v))),
-                      IconButton(
-                        icon: Icon(Icons.refresh_rounded, size: 18, color: c.textSecondary),
-                        onPressed: () => setState(() { _yaw = -0.62; _pitch = 0.56; _zoom = 1.0; _explode = 0; }),
-                      ),
+                      IconButton(icon: Icon(Icons.refresh_rounded, size: 18, color: c.textSecondary), onPressed: () => setState(() { _yaw = -0.62; _pitch = 0.54; _zoom = 1.0; _explode = 0; })),
                     ],
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
-        // Quick Actions Row
         Row(
           children: [
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: widget.onSave,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: c.textPrimary,
-                  side: BorderSide(color: c.border),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
+                style: OutlinedButton.styleFrom(foregroundColor: c.textPrimary, side: BorderSide(color: c.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 11)),
                 icon: const Icon(Icons.bookmark_add_outlined, size: 18),
                 label: Text(tr(widget.lang, 'savePlan'), style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
@@ -243,62 +338,66 @@ class _StudioScreenState extends State<StudioScreen> {
             Expanded(
               child: FilledButton.icon(
                 onPressed: widget.onShare,
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.accent,
-                  foregroundColor: c.accentInk,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
+                style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.accentInk, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 11)),
                 icon: const Icon(Icons.share_rounded, size: 18),
                 label: Text(tr(widget.lang, 'share'), style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
-        // Room Inspector Card
+        // Room Inspector + Full Room List
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(tr(widget.lang, 'inspector'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(color: c.goodSoft, borderRadius: BorderRadius.circular(99)),
-                      child: Text('Vastu ${plan.vastuScore}/100', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.good)),
+                    Text('Room Inspector · ${fl.rooms.length} spaces', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Text(formatInr(est.grandTotal), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: c.accent)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (selRoom != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(12)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${selRoom.labelOverride ?? trRoom(widget.lang, selRoom.type)} · ${formatDimFt(selRoom.w)} × ${formatDimFt(selRoom.h)} (${selRoom.area} sf)',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                        Text('${selRoom.vastu?.zone ?? ""} (${selRoom.vastu?.deity ?? ""}) · ${selRoom.vastu?.note ?? ""}',
+                            style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                        Text('✓ ${selRoom.nbcLabel}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selRoom.nbcOk ? c.good : c.warn)),
+                      ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (selRoom == null)
-                  Text(tr(widget.lang, 'tapRoom'), style: TextStyle(fontSize: 12.5, color: c.textSecondary))
-                else ...[
-                  Text('${trRoom(widget.lang, selRoom.type)} · ${selRoom.vastu?.zone ?? ""} (${selRoom.vastu?.deity ?? ""})',
-                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                  const SizedBox(height: 3),
-                  Text('${formatDimFt(selRoom.w)} × ${formatDimFt(selRoom.h)} · ${selRoom.area} sq ft',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.accent)),
-                  const SizedBox(height: 4),
-                  Text(selRoom.vastu?.note ?? '', style: TextStyle(fontSize: 12.5, color: c.textSecondary)),
-                  const SizedBox(height: 4),
-                  Text('✓ ${selRoom.nbcLabel}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: selRoom.nbcOk ? c.good : c.warn)),
+                  ),
+                  const SizedBox(height: 8),
                 ],
-                const SizedBox(height: 10),
-                Divider(color: c.border),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('${fl.builtUpArea} sf (this floor) · ${plan.totalBuiltUp} sf total', style: TextStyle(fontSize: 11.5, color: c.textMuted)),
-                    Text(formatInr(est.grandTotal), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                  ],
-                ),
+                ...fl.rooms.map((r) {
+                  final sel = r.id == _selectedRoomId;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(9),
+                    onTap: () => setState(() => _selectedRoomId = r.id),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(color: sel ? c.accentSoft : c.subtle, borderRadius: BorderRadius.circular(9)),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(r.labelOverride ?? trRoom(widget.lang, r.type), style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                          Text('${formatDimFt(r.w)} × ${formatDimFt(r.h)} · ${r.area} sf', style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
               ],
             ),
           ),
@@ -307,6 +406,16 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
+  Widget _tweakChip(AppColors c, String lbl, bool on, VoidCallback tap) => Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: ActionChip(
+          label: Text(lbl, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: on ? c.accent : c.textSecondary)),
+          backgroundColor: on ? c.accentSoft : c.surface,
+          side: BorderSide(color: on ? c.accent : c.border),
+          onPressed: tap,
+        ),
+      );
+
   Widget _subBtn(AppColors c, String id, String label) {
     final on = _submode == id;
     return Expanded(
@@ -314,14 +423,11 @@ class _StudioScreenState extends State<StudioScreen> {
         borderRadius: BorderRadius.circular(8),
         onTap: () => setState(() => _submode = id),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(vertical: 7),
-          decoration: BoxDecoration(
-            color: on ? c.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
+          decoration: BoxDecoration(color: on ? c.surface : Colors.transparent, borderRadius: BorderRadius.circular(8)),
           alignment: Alignment.center,
-          child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: on ? c.textPrimary : c.textSecondary)),
+          child: Text(label, style: TextStyle(fontSize: 11.4, fontWeight: FontWeight.w700, color: on ? c.textPrimary : c.textSecondary)),
         ),
       ),
     );

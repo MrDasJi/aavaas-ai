@@ -336,8 +336,8 @@ ThemeData buildAavaasTheme(AppPaletteId id, Brightness brightness) {
     dividerTheme: DividerThemeData(color: ext.border, thickness: 1, space: 1),
     sliderTheme: SliderThemeData(
       activeTrackColor: ext.accent,
-      inactiveTrackColor: ext.subtle,
-      thumbColor: ext.surface,
+      inactiveTrackColor: isDark ? Colors.white.withValues(alpha: 0.20) : Colors.black.withValues(alpha: 0.12),
+      thumbColor: ext.accent,
       overlayColor: ext.accentSoft,
       trackHeight: 5,
       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),

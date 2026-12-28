@@ -14,12 +14,14 @@ class BriefScreen extends StatefulWidget {
     required this.lang,
     required this.onChanged,
     required this.onGenerate,
+    required this.onOpenCatalog,
   });
 
   final HouseBrief brief;
   final String lang;
   final VoidCallback onChanged;
   final VoidCallback onGenerate;
+  final VoidCallback onOpenCatalog;
 
   @override
   State<BriefScreen> createState() => _BriefScreenState();
@@ -27,10 +29,40 @@ class BriefScreen extends StatefulWidget {
 
 class _BriefScreenState extends State<BriefScreen> {
   final _promptCtrl = TextEditingController();
+  late final TextEditingController _wCtrl;
+  late final TextEditingController _lCtrl;
+  late final TextEditingController _blCtrl;
+  late final TextEditingController _bwCtrl;
+  late final TextEditingController _bhCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _wCtrl = TextEditingController(text: _fmt(widget.brief.width));
+    _lCtrl = TextEditingController(text: _fmt(widget.brief.length));
+    _blCtrl = TextEditingController(text: _fmt(widget.brief.brickLenMm));
+    _bwCtrl = TextEditingController(text: _fmt(widget.brief.brickWidMm));
+    _bhCtrl = TextEditingController(text: _fmt(widget.brief.brickHgtMm));
+  }
+
+  String _fmt(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+
+  void _syncTextFromBrief() {
+    _wCtrl.text = _fmt(widget.brief.width);
+    _lCtrl.text = _fmt(widget.brief.length);
+    _blCtrl.text = _fmt(widget.brief.brickLenMm);
+    _bwCtrl.text = _fmt(widget.brief.brickWidMm);
+    _bhCtrl.text = _fmt(widget.brief.brickHgtMm);
+  }
 
   @override
   void dispose() {
     _promptCtrl.dispose();
+    _wCtrl.dispose();
+    _lCtrl.dispose();
+    _blCtrl.dispose();
+    _bwCtrl.dispose();
+    _bhCtrl.dispose();
     super.dispose();
   }
 
@@ -38,17 +70,36 @@ class _BriefScreenState extends State<BriefScreen> {
     final text = preset ?? _promptCtrl.text;
     if (preset != null) _promptCtrl.text = preset;
     final res = applyPromptToBrief(text, widget.brief);
+    _syncTextFromBrief();
     widget.onChanged();
     if (res.tags.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('AI parsed: ${res.tags.join(' · ')}'),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
+        SnackBar(content: Text('AI understood: ${res.tags.join(' · ')}'), behavior: SnackBarBehavior.floating),
       );
     }
     if (preset == null) widget.onGenerate();
+  }
+
+  void _setPlotSize(double w, double l) {
+    widget.brief.width = w;
+    widget.brief.length = l;
+    _wCtrl.text = _fmt(w);
+    _lCtrl.text = _fmt(l);
+    widget.onChanged();
+  }
+
+  void _applyBrickPreset(String id) {
+    final b = widget.brief;
+    b.brickPreset = id;
+    switch (id) {
+      case 'red_std': b.masonry = 'brick'; b.brickLenMm = 230; b.brickWidMm = 115; b.brickHgtMm = 75; break;
+      case 'red_mod': b.masonry = 'brick'; b.brickLenMm = 190; b.brickWidMm = 90; b.brickHgtMm = 90; break;
+      case 'fly_ash': b.masonry = 'brick'; b.brickLenMm = 230; b.brickWidMm = 110; b.brickHgtMm = 70; break;
+      case 'aac_150': b.masonry = 'aac'; b.brickLenMm = 600; b.brickWidMm = 150; b.brickHgtMm = 200; break;
+      case 'aac_100': b.masonry = 'aac'; b.brickLenMm = 600; b.brickWidMm = 100; b.brickHgtMm = 200; break;
+    }
+    _syncTextFromBrief();
+    widget.onChanged();
   }
 
   @override
@@ -56,48 +107,39 @@ class _BriefScreenState extends State<BriefScreen> {
     final c = AppColors.of(context);
     final b = widget.brief;
     final sb = getSetbacks(b);
-    final approxBuilt = ((b.width - sb.left - sb.right).clamp(10, 120) *
-            (b.length - sb.front - sb.rear).clamp(12, 140) *
-            b.floors *
-            0.96)
-        .round();
-    final est = computeCost(approxBuilt, b);
+    final built = ((b.width - sb.left - sb.right).clamp(8, 120) * (b.length - sb.front - sb.rear).clamp(10, 150) * b.floors * 0.96).round();
+    final est = computeCost(built, b);
+    final plotArea = (b.width * b.length).round();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
-        Text(
-          tr(widget.lang, 'heroTitle'),
-          style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: c.textPrimary, letterSpacing: -0.7, height: 1.15),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          tr(widget.lang, 'heroDesc'),
-          style: TextStyle(fontSize: 13.5, color: c.textSecondary, height: 1.4),
-        ),
-        const SizedBox(height: 16),
+        Text(tr(widget.lang, 'heroTitle'), style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: c.textPrimary, letterSpacing: -0.6, height: 1.15)),
+        const SizedBox(height: 4),
+        Text('Enter ANY custom plot (even 12×18 ft), pick shop, OTS, WC type, brick size & generate live 2D, 3D & foundation X-Ray.',
+            style: TextStyle(fontSize: 12.8, color: c.textSecondary, height: 1.38)),
+        const SizedBox(height: 12),
 
         // AI Prompt Box
         Container(
-          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+          padding: const EdgeInsets.fromLTRB(12, 5, 5, 5),
           decoration: BoxDecoration(
             color: c.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: c.border, width: 1.2),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 16, offset: const Offset(0, 6))],
           ),
           child: Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, color: c.accent, size: 20),
+              Icon(Icons.auto_awesome_rounded, color: c.accent, size: 19),
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: _promptCtrl,
                   onSubmitted: (_) => _runPrompt(),
-                  style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+                  style: TextStyle(fontSize: 13, color: c.textPrimary),
                   decoration: InputDecoration(
-                    hintText: tr(widget.lang, 'promptHint'),
-                    hintStyle: TextStyle(fontSize: 12.5, color: c.textMuted),
+                    hintText: 'e.g. 21x30 east shop + 1st floor separate wc ots',
+                    hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
                     border: InputBorder.none,
                     isDense: true,
                   ),
@@ -108,38 +150,48 @@ class _BriefScreenState extends State<BriefScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: c.accent,
                   foregroundColor: c.accentInk,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
                 ),
-                child: const Icon(Icons.arrow_forward_rounded, size: 19),
+                child: const Icon(Icons.arrow_forward_rounded, size: 18),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 9),
 
-        // Quick preset chips
+        // Popular plot sizes + 100 Plans shortcut
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _presetChip(c, '20×40 · 2BHK Budget', '20x40 east 2BHK budget ground parking pooja'),
-              _presetChip(c, '30×45 · 3BHK Duplex', '30x45 east 3BHK duplex modern parking pooja balcony'),
-              _presetChip(c, '40×60 · 4BHK Villa', '40x60 north 4BHK G+1 luxury contemporary courtyard solar'),
-              _presetChip(c, '25×50 · G+2 Mumbai', '25x50 west 3BHK G+2 tropical lift parking mumbai'),
+              ActionChip(
+                avatar: Icon(Icons.grid_view_rounded, size: 15, color: c.accent),
+                label: Text('Browse 100 Plans', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.accent)),
+                backgroundColor: c.accentSoft,
+                side: BorderSide(color: c.accent.withValues(alpha: 0.4)),
+                onPressed: widget.onOpenCatalog,
+              ),
+              const SizedBox(width: 7),
+              for (final sz in const [(12.0, 18.0), (15.0, 30.0), (18.0, 45.0), (21.0, 30.0), (30.0, 45.0), (40.0, 60.0)])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    label: Text('${sz.$1.toInt()}×${sz.$2.toInt()}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                    backgroundColor: c.surface,
+                    side: BorderSide(color: c.border),
+                    onPressed: () => _setPlotSize(sz.$1, sz.$2),
+                  ),
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
-        // Live Budget Card (Finnable-inspired clarity)
+        // Live Budget Card
         Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: c.border),
-          ),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: c.border)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -149,113 +201,104 @@ class _BriefScreenState extends State<BriefScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(tr(widget.lang, 'liveBudget'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textMuted)),
-                      const SizedBox(height: 2),
-                      Text(formatInr(est.grandTotal), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: c.textPrimary, letterSpacing: -0.9)),
+                      Text(tr(widget.lang, 'liveBudget'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textMuted)),
+                      Text(formatInr(est.grandTotal), style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: c.textPrimary, letterSpacing: -0.8)),
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(99)),
-                    child: Text('₹${est.ratePerSqFt}/sf', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.accent)),
+                    child: Text('₹${est.ratePerSqFt}/sf', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.accent)),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Divider(color: c.border),
               const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _miniStat(c, '${(b.width * b.length).round()} sf', tr(widget.lang, 'plotArea')),
-                  _miniStat(c, '$approxBuilt sf', tr(widget.lang, 'builtUp')),
-                  _miniStat(c, '${est.totalMonths} ${tr(widget.lang, 'months')}', tr(widget.lang, 'timeline')),
+                  _miniStat(c, '$plotArea sf (${(plotArea / 9).round()} gaj)', 'Plot Area'),
+                  _miniStat(c, '$built sf', 'Built-up'),
+                  _miniStat(c, '${est.totalMonths} mo', 'Timeline'),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
-                height: 48,
+                height: 46,
                 child: FilledButton.icon(
                   onPressed: widget.onGenerate,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.accent,
-                    foregroundColor: c.accentInk,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
+                  style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.accentInk, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
                   icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                  label: Text(tr(widget.lang, 'generate'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  label: Text(tr(widget.lang, 'generate'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
 
-        // Plot Dimensions Card
+        // 1. Custom Plot Size (NUMERIC + SLIDER down to 10×12 ft!)
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _sectionTitle(c, tr(widget.lang, 'plotSection')),
-                const SizedBox(height: 12),
+                _sec(c, 'Custom Plot Size (10×12 to 120×150 ft)'),
+                const SizedBox(height: 10),
                 Row(
                   children: [
+                    Expanded(child: _numField(c, 'Width (ft)', _wCtrl, (v) { b.width = v.clamp(10, 120); widget.onChanged(); })),
+                    const SizedBox(width: 10),
+                    Expanded(child: _numField(c, 'Length (ft)', _lCtrl, (v) { b.length = v.clamp(12, 150); widget.onChanged(); })),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: _sliderBox(
-                        c,
-                        tr(widget.lang, 'width'),
-                        '${b.width.toInt()} ft',
-                        b.width,
-                        18,
-                        80,
-                        (v) { b.width = v.roundToDouble(); widget.onChanged(); },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _sliderBox(
-                        c,
-                        tr(widget.lang, 'length'),
-                        '${b.length.toInt()} ft',
-                        b.length,
-                        24,
-                        100,
-                        (v) { b.length = v.roundToDouble(); widget.onChanged(); },
+                      child: DropdownButtonFormField<String>(
+                        initialValue: b.unit,
+                        dropdownColor: c.surface,
+                        decoration: InputDecoration(
+                          labelText: 'Unit',
+                          filled: true,
+                          fillColor: c.subtle,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.border)),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'ft', child: Text('ft')),
+                          DropdownMenuItem(value: 'm', child: Text('m')),
+                          DropdownMenuItem(value: 'gaj', child: Text('gaj')),
+                        ],
+                        onChanged: (v) { if (v != null) { b.unit = v; widget.onChanged(); } },
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(tr(widget.lang, 'city'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: b.city,
                   dropdownColor: c.surface,
                   decoration: InputDecoration(
+                    labelText: tr(widget.lang, 'city'),
                     filled: true,
                     fillColor: c.subtle,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.border)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.border)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.border)),
                   ),
                   items: kCityRates2026.values
-                      .map((ct) => DropdownMenuItem(value: ct.id, child: Text('${ct.name} · ₹${ct.standard}/sf', style: TextStyle(fontSize: 13.5, color: c.textPrimary))))
+                      .map((ct) => DropdownMenuItem(value: ct.id, child: Text('${ct.name} · ₹${ct.standard}/sf', style: TextStyle(fontSize: 13, color: c.textPrimary))))
                       .toList(),
                   onChanged: (v) { if (v != null) { b.city = v; widget.onChanged(); } },
                 ),
-                const SizedBox(height: 14),
-                _sectionTitle(c, tr(widget.lang, 'facing')),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
+                _sec(c, 'Main Road Facing'),
+                const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].map((d) {
                     final active = b.facing == d;
                     return ChoiceChip(
-                      label: Text(d, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: active ? c.accentInk : c.textSecondary)),
+                      label: Text(d, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: active ? c.accentInk : c.textSecondary)),
                       selected: active,
                       selectedColor: c.accent,
                       backgroundColor: c.subtle,
@@ -269,62 +312,54 @@ class _BriefScreenState extends State<BriefScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
-        // Home Config Card
+        // 2. Room Layout & Floor Controls
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _sectionTitle(c, tr(widget.lang, 'configSection')),
-                const SizedBox(height: 10),
-                Text(tr(widget.lang, 'bhk'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                const SizedBox(height: 6),
-                _segRow(c, [1, 2, 3, 4, 5].map((n) => (n.toString(), '$n')).toList(), b.bhk.toString(), (v) { b.bhk = int.parse(v); widget.onChanged(); }),
-                const SizedBox(height: 12),
-                Text(tr(widget.lang, 'floors'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                const SizedBox(height: 6),
-                _segRow(c, const [('1', 'G'), ('2', 'G+1'), ('3', 'G+2'), ('4', 'G+3')], b.floors.toString(), (v) { b.floors = int.parse(v); widget.onChanged(); }),
-                const SizedBox(height: 12),
-                Text(tr(widget.lang, 'quality'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                const SizedBox(height: 6),
-                _segRow(c, const [('basic', 'Basic'), ('standard', 'Standard'), ('premium', 'Premium'), ('luxury', 'Luxury')], b.quality, (v) { b.quality = v; widget.onChanged(); }),
-                const SizedBox(height: 12),
-                Text(tr(widget.lang, 'masonry'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                const SizedBox(height: 6),
-                _segRow(c, const [('aac', 'AAC Blocks'), ('brick', 'Red Bricks')], b.masonry, (v) { b.masonry = v; widget.onChanged(); }),
-                const SizedBox(height: 12),
-                Text(tr(widget.lang, 'setback'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                const SizedBox(height: 6),
-                _segRow(c, const [('compact', 'Compact'), ('standard', 'Standard'), ('spacious', 'Spacious')], b.setbackPreset, (v) { b.setbackPreset = v; widget.onChanged(); }),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Amenities & Style Card
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _sectionTitle(c, tr(widget.lang, 'extras')),
+                _sec(c, 'Rooms, Washroom, Shop & Floors'),
                 const SizedBox(height: 8),
+                Text('Floors (Add 1st / 2nd / 3rd Floor)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 5),
+                _segRow(c, const [('1', 'G Only'), ('2', 'G + 1st'), ('3', 'G + 2'), ('4', 'G + 3')], b.floors.toString(), (v) { b.floors = int.parse(v); widget.onChanged(); }),
+                const SizedBox(height: 10),
+                Text('Washroom / Toilet Type', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 5),
+                _segRow(c, const [('separate', 'Separate WC+Bath'), ('combined', 'Combined'), ('both', 'Att. + Common')], b.washroomMode, (v) { b.washroomMode = v; widget.onChanged(); }),
+                const SizedBox(height: 10),
+                Text('Kitchen Layout', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 5),
+                _segRow(c, const [('lshape', 'L-Shape'), ('open', 'Open'), ('standard', 'Std'), ('parallel', 'Parallel')], b.kitchenStyle, (v) { b.kitchenStyle = v; widget.onChanged(); }),
+                const SizedBox(height: 10),
+                Text('Drawing Room & Staircase', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Expanded(child: _segRow(c, const [('combined', 'Hall'), ('separate', 'Draw+Hall')], b.drawingHallMode, (v) { b.drawingHallMode = v; b.extras['drawing'] = v == 'separate'; widget.onChanged(); })),
+                    const SizedBox(width: 8),
+                    Expanded(child: _segRow(c, const [('left', 'Stair L'), ('right', 'Stair R')], b.stairSide, (v) { b.stairSide = v; widget.onChanged(); })),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _sec(c, 'Spaces & Amenities'),
+                const SizedBox(height: 6),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: 6,
+                  runSpacing: 6,
                   children: const [
-                    ('parking', 'Parking'), ('pooja', 'Pooja'), ('garden', 'Garden'),
-                    ('courtyard', 'Courtyard'), ('balcony', 'Balcony'), ('study', 'Study'),
-                    ('lift', 'Lift'), ('solar', 'Solar'),
+                    ('shop', 'Shop Shutter'), ('ots', 'OTS Shaft'), ('parking', 'Car Park'),
+                    ('bikeParking', 'Bike Porch'), ('pooja', 'Pooja'), ('drawing', 'Drawing Room'),
+                    ('courtyard', 'Courtyard'), ('balcony', 'Balcony'), ('garden', 'Garden'),
+                    ('study', 'Study'), ('store', 'Store'), ('utility', 'Wash Area'),
+                    ('lift', 'Lift'), ('solar', 'Solar'), ('rainwater', 'Rainwater'), ('terraceGarden', 'Terrace'),
                   ].map((e) {
                     final on = b.extras[e.$1] == true;
                     return FilterChip(
-                      label: Text(e.$2, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: on ? c.accent : c.textSecondary)),
+                      label: Text(e.$2, style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w600, color: on ? c.accent : c.textSecondary)),
                       selected: on,
                       selectedColor: c.accentSoft,
                       backgroundColor: c.subtle,
@@ -334,114 +369,157 @@ class _BriefScreenState extends State<BriefScreen> {
                     );
                   }).toList(),
                 ),
-                const SizedBox(height: 14),
-                _sectionTitle(c, tr(widget.lang, 'style')),
+                if (b.extras['shop'] == true) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: _miniSlider(c, 'Shop W: ${b.shopWidthFt.toInt()} ft', b.shopWidthFt, 6, 14, (v) { b.shopWidthFt = v.roundToDouble(); widget.onChanged(); })),
+                      const SizedBox(width: 8),
+                      Expanded(child: _miniSlider(c, 'Shop D: ${b.shopDepthFt.toInt()} ft', b.shopDepthFt, 7, 15, (v) { b.shopDepthFt = v.roundToDouble(); widget.onChanged(); })),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 3. Wall Thickness, Brick Size & Foundation Soil Card
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _sec(c, 'Wall Width, Brick Size (mm) & Foundation'),
                 const SizedBox(height: 8),
+                Text('Outer Wall Thickness', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 5),
+                _segRow(c, const [('9', '9" (230mm)'), ('8', '8" (200mm)'), ('4.5', '4.5" (115mm)')], b.outerWallIn == 9 ? '9' : (b.outerWallIn == 8 ? '8' : '4.5'), (v) { b.outerWallIn = double.parse(v); widget.onChanged(); }),
+                const SizedBox(height: 10),
+                Text('Brick / Block Preset', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 5),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: 6,
+                  runSpacing: 6,
                   children: const [
-                    ('modern', 'Modern'), ('contemporary', 'Contemporary'),
-                    ('tropical', 'Tropical'), ('neoclassical', 'Neo-Classical'),
-                  ].map((s) {
-                    final on = b.style == s.$1;
+                    ('red_std', 'Red 230×115×75'), ('red_mod', 'Modular 190×90×90'),
+                    ('fly_ash', 'Fly Ash 230×110×70'), ('aac_150', 'AAC 600×150×200'), ('aac_100', 'AAC 600×100×200'),
+                  ].map((p) {
+                    final on = b.brickPreset == p.$1;
                     return ChoiceChip(
-                      label: Text(s.$2, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: on ? c.accentInk : c.textSecondary)),
+                      label: Text(p.$2, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: on ? c.accentInk : c.textSecondary)),
                       selected: on,
                       selectedColor: c.accent,
                       backgroundColor: c.subtle,
                       showCheckmark: false,
                       side: BorderSide(color: on ? c.accent : c.border),
-                      onSelected: (_) { b.style = s.$1; widget.onChanged(); },
+                      onSelected: (_) => _applyBrickPreset(p.$1),
                     );
                   }).toList(),
                 ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: _numField(c, 'Brick L(mm)', _blCtrl, (v) { b.brickLenMm = v.clamp(100, 700); widget.onChanged(); })),
+                    const SizedBox(width: 8),
+                    Expanded(child: _numField(c, 'W(mm)', _bwCtrl, (v) { b.brickWidMm = v.clamp(60, 300); widget.onChanged(); })),
+                    const SizedBox(width: 8),
+                    Expanded(child: _numField(c, 'H(mm)', _bhCtrl, (v) { b.brickHgtMm = v.clamp(50, 300); widget.onChanged(); })),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: _segRow(c, const [('1:4', '1:4'), ('1:5', '1:5'), ('1:6', '1:6')], b.mortarRatio, (v) { b.mortarRatio = v; widget.onChanged(); })),
+                    const SizedBox(width: 8),
+                    Expanded(child: _segRow(c, const [('II', 'Z-II'), ('III', 'Z-III'), ('IV', 'Z-IV')], b.seismicZone, (v) { b.seismicZone = v; widget.onChanged(); })),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _segRow(c, const [('hard', 'Hard Soil'), ('medium', 'Medium'), ('soft', 'Soft'), ('black_cotton', 'Black')], b.soilType, (v) { b.soilType = v; widget.onChanged(); }),
+                const SizedBox(height: 10),
+                _segRow(c, const [('basic', 'Basic'), ('standard', 'Standard'), ('premium', 'Premium'), ('luxury', 'Luxury')], b.quality, (v) { b.quality = v; widget.onChanged(); }),
+                const SizedBox(height: 10),
+                _segRow(c, const [('modern', 'Modern'), ('contemporary', 'Contemp.'), ('tropical', 'Tropical'), ('neoclassical', 'Classic')], b.style, (v) { b.style = v; widget.onChanged(); }),
               ],
             ),
           ),
         ),
         const SizedBox(height: 14),
-        Center(
-          child: Text(tr(widget.lang, 'developedBy'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textMuted)),
-        ),
+        Center(child: Text('Aavaas AI v2.0 PRO · Developed by ARD Corp', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textMuted))),
       ],
     );
   }
 
-  Widget _presetChip(AppColors c, String label, String prompt) => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ActionChip(
-          label: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
-          backgroundColor: c.surface,
-          side: BorderSide(color: c.border),
-          shape: const StadiumBorder(),
-          onPressed: () => _runPrompt(prompt),
+  Widget _numField(AppColors c, String label, TextEditingController ctrl, ValueChanged<double> onVal) {
+    return TextField(
+      controller: ctrl,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(fontSize: 11, color: c.textMuted),
+        filled: true,
+        fillColor: c.subtle,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.border)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.border)),
+      ),
+      onChanged: (txt) {
+        final v = double.tryParse(txt);
+        if (v != null && v > 0) onVal(v);
+      },
+    );
+  }
+
+  Widget _miniSlider(AppColors c, String lbl, double val, double min, double max, ValueChanged<double> onC) => Container(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+        decoration: BoxDecoration(color: c.subtle, borderRadius: BorderRadius.circular(10), border: BorderSide(color: c.border) == BorderSide.none ? null : Border.all(color: c.border)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(lbl, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary)),
+            Slider(value: val.clamp(min, max), min: min, max: max, onChanged: onC),
+          ],
         ),
       );
 
-  Widget _sectionTitle(AppColors c, String text) => Text(
-        text.toUpperCase(),
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.textMuted),
-      );
+  Widget _sec(AppColors c, String t) => Text(t.toUpperCase(), style: TextStyle(fontSize: 10.6, fontWeight: FontWeight.w800, letterSpacing: 0.65, color: c.textMuted));
 
   Widget _miniStat(AppColors c, String val, String lbl) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(val, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
-          Text(lbl, style: TextStyle(fontSize: 11, color: c.textMuted)),
+          Text(val, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+          Text(lbl, style: TextStyle(fontSize: 10.5, color: c.textMuted)),
         ],
       );
 
-  Widget _sliderBox(AppColors c, String label, String value, double cur, double min, double max, ValueChanged<double> onChanged) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-      decoration: BoxDecoration(color: c.subtle, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.border)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(label, style: TextStyle(fontSize: 11, color: c.textSecondary, fontWeight: FontWeight.w600)),
-              Text(value, style: TextStyle(fontSize: 12.5, color: c.textPrimary, fontWeight: FontWeight.w800)),
-            ],
-          ),
-          Slider(value: cur.clamp(min, max), min: min, max: max, onChanged: onChanged),
-        ],
-      ),
-    );
-  }
-
-  Widget _segRow(AppColors c, List<(String, String)> items, String active, ValueChanged<String> onPick) {
-    return Row(
-      children: items.map((it) {
-        final on = it.$1 == active;
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => onPick(it.$1),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: on ? c.accent : c.subtle,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: on ? c.accent : c.border),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  it.$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: on ? c.accentInk : c.textSecondary),
+  Widget _segRow(AppColors c, List<(String, String)> items, String active, ValueChanged<String> onPick) => Row(
+        children: items.map((it) {
+          final on = it.$1 == active;
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(9),
+                onTap: () => onPick(it.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: on ? c.accent : c.subtle,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: on ? c.accent : c.border),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(it.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w700, color: on ? c.accentInk : c.textSecondary)),
                 ),
               ),
             ),
-          ),
-        );
-      }).toList(),
-    );
-  }
+          );
+        }).toList(),
+      );
 }
