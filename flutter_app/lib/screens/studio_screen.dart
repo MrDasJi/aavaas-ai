@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../engines/cost_engine.dart';
+import '../engines/export_engine.dart';
+import '../engines/native_bridge.dart';
 import '../i18n/translations.dart';
 import '../models/house_models.dart';
 import '../painters/elevation_painter.dart';
@@ -389,6 +391,60 @@ class _StudioScreenState extends State<StudioScreen> {
                 style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.accentInk, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 11)),
                 icon: const Icon(Icons.share_rounded, size: 18),
                 label: Text(tr(widget.lang, 'share'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final payload = buildPdfPayloadJson(plan, widget.lang);
+                  final ok = await NativeBridge.printBlueprintPdf(payload);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(ok ? 'Opening A4 Blueprint PDF / Print dialog…' : 'PDF print is available on Android device.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.accent,
+                  side: BorderSide(color: c.accent.withValues(alpha: 0.45)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: const Text('Print / Save PDF', style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w800)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final svg = generateBlueprintSvg(plan, safeFloor, widget.lang);
+                  final fname = 'AavaasAI_${plan.brief.width.toInt()}x${plan.brief.length.toInt()}_F$safeFloor.svg';
+                  final saved = await NativeBridge.saveLocalFile(fname, svg);
+                  await NativeBridge.shareText(svg, title: 'Export SVG Blueprint');
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(saved != null ? 'Saved $fname & opened share sheet' : 'Shared SVG blueprint vector'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.textPrimary,
+                  side: BorderSide(color: c.border),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+                icon: const Icon(Icons.polyline_rounded, size: 18),
+                label: const Text('Export SVG', style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w700)),
               ),
             ),
           ],

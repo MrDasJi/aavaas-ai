@@ -237,6 +237,14 @@ class NakshaPainter extends CustomPainter {
         canvas.drawLine(rect.topLeft, rect.bottomRight, op);
         canvas.drawLine(rect.topRight, rect.bottomLeft, op);
       }
+      // Upper-floor staircase slab cutout void indicator (shows opening above GF stair!)
+      if (floorIdx > 0 && r.type == 'stair') {
+        final vp = Paint()..color = const Color(0xFFDC2626).withValues(alpha: 0.72)..strokeWidth = 1.1..style = PaintingStyle.stroke;
+        final inset = rect.deflate(3.5);
+        canvas.drawRect(inset, vp);
+        canvas.drawLine(inset.topLeft, inset.bottomRight, Paint()..color = const Color(0x55DC2626)..strokeWidth = 0.8);
+        canvas.drawLine(inset.topRight, inset.bottomLeft, Paint()..color = const Color(0x55DC2626)..strokeWidth = 0.8);
+      }
 
       if (showFurn && !compact) {
         _drawDetailedFurniture(canvas, r, rect, tech, ink);

@@ -152,6 +152,16 @@ class House3DPainter extends CustomPainter {
         box(bx0 - 0.5, by0 - 0.5, z0, bx1 + 0.5, by1 + 0.5, z0 + (fi == 0 ? plinthH : 0.8), isDark ? const Color(0xFF384748) : const Color(0xFFCFD8D4), const Color(0xFF64748B));
         final zWall = z0 + (fi == 0 ? plinthH : 0.8);
 
+        // Staircase Cutout Void on upper floor slabs (fi > 0)!
+        if (fi > 0) {
+          final stair = fl.rooms.where((r) => r.type == 'stair').firstOrNull;
+          if (stair != null) {
+            final sx0 = stair.x - hw + 0.2, sy0 = stair.y - hl + 0.2;
+            final sx1 = sx0 + stair.w - 0.4, sy1 = sy0 + stair.h - 0.4;
+            quad([[sx0, sy0, zWall + 0.06], [sx1, sy0, zWall + 0.06], [sx1, sy1, zWall + 0.06], [sx0, sy1, zWall + 0.06]], const Color(0xEE0F172A), const Color(0xFFDC2626), 1.3);
+          }
+        }
+
         if (isFrame) {
           for (final col in fl.columns) {
             final cx0 = col.x - hw, cy0 = col.y - hl;

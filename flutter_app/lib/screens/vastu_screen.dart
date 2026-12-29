@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../data/india_data.dart';
 import '../engines/naksha_engine.dart';
+import '../engines/native_bridge.dart';
 import '../i18n/translations.dart';
 import '../models/house_models.dart';
 import '../theme/app_themes.dart';
@@ -23,6 +24,36 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RingPainter old) => old.score != score;
+}
+
+class _CompassDialPainter extends CustomPainter {
+  _CompassDialPainter(this.facing, this.accent, this.ink, this.muted);
+  final String facing;
+  final Color accent, ink, muted;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = min(size.width, size.height) / 2 - 4;
+    canvas.drawCircle(c, r, Paint()..color = accent.withValues(alpha: 0.08));
+    canvas.drawCircle(c, r, Paint()..color = ink.withValues(alpha: 0.28)..style = PaintingStyle.stroke..strokeWidth = 1.2);
+    const map = {'N': 0.0, 'NE': 45.0, 'E': 90.0, 'SE': 135.0, 'S': 180.0, 'SW': 225.0, 'W': 270.0, 'NW': 315.0};
+    final deg = map[facing] ?? 90.0;
+    final rad = (-deg + 180.0) * pi / 180.0;
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(rad);
+    final north = Path()..moveTo(0, -r + 6)..lineTo(6, 0)..lineTo(-6, 0)..close();
+    canvas.drawPath(north, Paint()..color = accent);
+    final south = Path()..moveTo(0, r - 6)..lineTo(5, 0)..lineTo(-5, 0)..close();
+    canvas.drawPath(south, Paint()..color = muted.withValues(alpha: 0.45));
+    canvas.restore();
+    final tp = TextPainter(text: TextSpan(text: 'N', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: accent)), textDirection: TextDirection.ltr)..layout();
+    tp.paint(canvas, Offset(c.dx - tp.width / 2, 2));
+  }
+
+  @override
+  bool shouldRepaint(covariant _CompassDialPainter old) => old.facing != facing;
 }
 
 class VastuScreen extends StatelessWidget {
@@ -49,40 +80,68 @@ class VastuScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
-        // Score ring card
+        // Score ring + live 8-direction compass dial card
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(
+            padding: const EdgeInsets.all(16),
+            child: Column(
               children: [
-                SizedBox(
-                  width: 96,
-                  height: 96,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      CustomPaint(size: const Size(96, 96), painter: _RingPainter(plan.vastuScore, ringColor, c.subtle)),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 86,
+                      height: 86,
+                      child: Stack(
+                        alignment: Alignment.center,
                         children: [
-                          Text('${plan.vastuScore}', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                          Text('/100', style: TextStyle(fontSize: 10, color: c.textMuted)),
+                          CustomPaint(size: const Size(86, 86), painter: _RingPainter(plan.vastuScore, ringColor, c.subtle)),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('${plan.vastuScore}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                              Text('/100', style: TextStyle(fontSize: 9.5, color: c.textMuted)),
+                            ],
+                          ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr(lang, 'vastuTitle'), style: TextStyle(fontSize: 15.2, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                          const SizedBox(height: 3),
+                          Text('${brief.facing} Facing · ${brief.width.toInt()}×${brief.length.toInt()} ft', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                          const SizedBox(height: 4),
+                          Text('NBC 2026: ${plan.nbcPass}/${plan.nbcTotal} (${plan.nbcScore}%)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.accent)),
+                        ],
+                      ),
+                    ),
+                    SizedBox(
+                      width: 68,
+                      height: 68,
+                      child: CustomPaint(painter: _CompassDialPainter(brief.facing, c.accent, c.textPrimary, c.textMuted)),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tr(lang, 'vastuTitle'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                      const SizedBox(height: 4),
-                      Text('${brief.facing} Facing · ${brief.width.toInt()}×${brief.length.toInt()} ft', style: TextStyle(fontSize: 12.5, color: c.textSecondary)),
-                      const SizedBox(height: 6),
-                      Text('NBC 2026: ${plan.nbcPass}/${plan.nbcTotal} compliant (${plan.nbcScore}%)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.accent)),
-                    ],
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      final txt = StringBuffer()
+                        ..writeln('Aavaas AI v4.1 — Vastu 9-Zone Audit (ARD Corp)')
+                        ..writeln('Plot: ${brief.width.toInt()}×${brief.length.toInt()} ft · ${brief.facing} Facing · Score: ${plan.vastuScore}/100')
+                        ..writeln('NBC 2026: ${plan.nbcPass}/${plan.nbcTotal} (${plan.nbcScore}%)')
+                        ..writeln('');
+                      for (final r in allRooms) {
+                        txt.writeln('- ${r.labelOverride ?? trRoom(lang, r.type)}: ${r.vastu?.zone ?? "-"} (${r.vastu?.score ?? 0}/100) · ${r.vastu?.note ?? ""}');
+                      }
+                      NativeBridge.shareText(txt.toString(), title: 'Share Vastu Audit');
+                    },
+                    icon: const Icon(Icons.share_outlined, size: 16),
+                    label: const Text('Share Vastu Audit Report', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

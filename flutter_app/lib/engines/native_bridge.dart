@@ -51,4 +51,21 @@ class NativeBridge {
     } catch (_) {}
     return null;
   }
+
+  static Future<bool> printBlueprintPdf(String payloadJson) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('printBlueprintPdf', {'payload': payloadJson});
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String?> saveLocalFile(String name, String content) async {
+    try {
+      return await _channel.invokeMethod<String>('saveLocalFile', {'name': name, 'content': content});
+    } catch (_) {
+      return null;
+    }
+  }
 }

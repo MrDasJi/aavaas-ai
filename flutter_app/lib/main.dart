@@ -179,7 +179,7 @@ class _HomeShellState extends State<HomeShell> {
   void _sharePlan() {
     final p = _activePlan;
     final est = computeCost(p.totalBuiltUp, p.brief);
-    final txt = 'Aavaas AI v4.0 — Home Plan Summary\n'
+    final txt = 'Aavaas AI v4.1 — Home Plan Summary\n'
         '${p.brief.customName.isNotEmpty ? "Project: ${p.brief.customName}\n" : ""}'
         'Plot: ${p.brief.width.toInt()}×${p.brief.length.toInt()} ft (${p.plotArea} sq ft) · Road: ${p.brief.roadWidthFt.toInt()} ft\n'
         'Config: ${p.brief.bhk}BHK · ${p.brief.floors == 1 ? "Ground" : "G+${p.brief.floors - 1}"} · ${p.brief.facing} Facing\n'
@@ -187,7 +187,7 @@ class _HomeShellState extends State<HomeShell> {
         'Wall: ${p.brief.outerWallIn}"+${(p.brief.plasterSideIn * 2).toStringAsFixed(1)}" plaster = ${p.brief.finishedOuterWallIn.toStringAsFixed(1)}" fin. · Brick ${p.brief.brickLenMm.toInt()}×${p.brief.brickWidMm.toInt()}×${p.brief.brickHgtMm.toInt()}mm\n'
         'City: ${est.cityName} | Built-up: ${p.totalBuiltUp} sf | Vastu: ${p.vastuScore}/100\n'
         'Est. Budget (2026): ${formatInr(est.bandLow)} – ${formatInr(est.bandHigh)}\n\n'
-        'Developed by ARD Corp · Aavaas AI v4.0 PRO';
+        'Developed by ARD Corp · Aavaas AI v4.1 PRO';
     NativeBridge.shareText(txt);
   }
 
@@ -455,7 +455,7 @@ class _HomeShellState extends State<HomeShell> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Aavaas AI v4', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                      Text('Aavaas AI v4.1', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
                       Text(
                         'ARD Corp · ${_brief.width.toInt()}×${_brief.length.toInt()} ${_brief.facing} · ${_brief.finishedOuterWallIn.toStringAsFixed(1)}"W',
                         maxLines: 1,
@@ -537,7 +537,7 @@ class _HomeShellState extends State<HomeShell> {
               ),
               const SizedBox(height: 12),
               Text('Synthesizing live structure…', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-              Text('Aavaas AI v4.0 · ARD Corp', style: TextStyle(fontSize: 11.5, color: c.textMuted)),
+              Text('Aavaas AI v4.1 · ARD Corp', style: TextStyle(fontSize: 11.5, color: c.textMuted)),
               const SizedBox(height: 14),
               ...List.generate(labels.length, (i) {
                 final done = _synthStep > i;

@@ -533,7 +533,7 @@ class _BriefScreenState extends State<BriefScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        Center(child: Text('Aavaas AI v4.0 PRO · Developed by ARD Corp', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textMuted))),
+        Center(child: Text('Aavaas AI v4.1 PRO · Developed by ARD Corp', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textMuted))),
       ],
     );
   }

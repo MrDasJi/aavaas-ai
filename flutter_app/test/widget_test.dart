@@ -1,16 +1,18 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aavaas_ai/data/catalog_100.dart';
 import 'package:aavaas_ai/engines/cost_engine.dart';
 import 'package:aavaas_ai/engines/engineering_engine.dart';
+import 'package:aavaas_ai/engines/export_engine.dart';
 import 'package:aavaas_ai/engines/naksha_engine.dart';
 import 'package:aavaas_ai/engines/wall_math.dart';
 import 'package:aavaas_ai/main.dart';
 import 'package:aavaas_ai/models/house_models.dart';
 
 void main() {
-  testWidgets('Aavaas AI v4 app boots cleanly', (WidgetTester tester) async {
+  testWidgets('Aavaas AI v4.1 app boots cleanly', (WidgetTester tester) async {
     await tester.pumpWidget(const AavaasAiApp());
-    expect(find.text('Aavaas AI v4'), findsOneWidget);
+    expect(find.text('Aavaas AI v4.1'), findsOneWidget);
   });
 
   test('100-design catalog contains 50 x 15x30 and 50 x 21x30 plans', () {
@@ -83,5 +85,32 @@ void main() {
     final sub = computeSubstructure(plan);
     expect(sub.footingCount, greaterThanOrEqualTo(4));
     expect(formatInr(74688), '₹74,688');
+  });
+
+  test('PDF payload JSON contains all floors and wall+plaster engineering summary', () {
+    final plan = generateAllVariants(HouseBrief(width: 21, length: 30, floors: 2)).first;
+    final decoded = jsonDecode(buildPdfPayloadJson(plan, 'en')) as Map<String, dynamic>;
+    expect((decoded['floors'] as List).length, 2);
+    expect((decoded['summaryLines'] as List).length, greaterThan(12));
+    expect(decoded['dedSummary'].toString(), contains("19'-6\""));
+  });
+
+  test('SVG blueprint vector export generates valid ground and upper floor drawings', () {
+    final plan = generateAllVariants(HouseBrief(width: 21, length: 30, floors: 2)).first;
+    final svg0 = generateBlueprintSvg(plan, 0, 'en');
+    final svg1 = generateBlueprintSvg(plan, 1, 'en');
+    expect(svg0, contains('<svg'));
+    expect(svg0, contains('FT ROAD'));
+    expect(svg1, contains('UPPER FLOOR OVERHANG'));
+    expect(svg1, contains('ARD CORP'));
+  });
+
+  test('BOQ CSV export includes itemized rows and contract comparisons', () {
+    final plan = generateAllVariants(HouseBrief(width: 21, length: 30, floors: 2)).first;
+    final csv = generateBoqCsv(plan);
+    expect(csv, contains('Item,Quantity,Unit Rate,Amount (INR)'));
+    expect(csv, contains('GRAND TOTAL (Turnkey)'));
+    expect(csv, contains('Labour-Only Est.'));
+    expect(csv, contains('Self-Managed Est.'));
   });
 }

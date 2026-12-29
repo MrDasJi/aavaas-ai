@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../engines/cost_engine.dart';
+import '../engines/export_engine.dart';
+import '../engines/native_bridge.dart';
 import '../i18n/translations.dart';
 import '../models/house_models.dart';
 import '../theme/app_themes.dart';
@@ -132,6 +134,42 @@ class _CostScreenState extends State<CostScreen> {
         ),
         const SizedBox(height: 14),
 
+        // Contract Mode Comparison Card (Turnkey vs Labour-Only vs Self-Managed)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Contract Mode Comparison', style: TextStyle(fontSize: 14.8, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    _contractTile(c, 'Turnkey', est.turnkey, 'All-in', true),
+                    const SizedBox(width: 8),
+                    _contractTile(c, 'Labour-Only', est.labourOnly, '−11%', false),
+                    const SizedBox(width: 8),
+                    _contractTile(c, 'Self-Managed', est.selfManaged, '−17%', false),
+                  ],
+                ),
+                if (est.masonryType == 'brick') ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(color: c.goodSoft, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
+                      'Tip: Switching red bricks to AAC blocks saves ~${formatInr(est.aacSavings)} on steel & mortar.',
+                      style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700, color: c.good),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
         // BOQ Card
         Card(
           child: Padding(
@@ -143,10 +181,39 @@ class _CostScreenState extends State<CostScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(tr(widget.lang, 'boqTitle'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: c.goodSoft, borderRadius: BorderRadius.circular(99)),
-                      child: Text(est.masonryType == 'aac' ? 'AAC' : 'Bricks', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.good)),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: c.goodSoft, borderRadius: BorderRadius.circular(99)),
+                          child: Text(est.masonryType == 'aac' ? 'AAC' : 'Bricks', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.good)),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(99),
+                          onTap: () async {
+                            final csv = generateBoqCsv(widget.plan);
+                            final name = 'AavaasAI_BOQ_${widget.brief.width.toInt()}x${widget.brief.length.toInt()}.csv';
+                            await NativeBridge.saveLocalFile(name, csv);
+                            await NativeBridge.shareText(csv, title: 'Export BOQ CSV');
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Exported $name to share sheet'), behavior: SnackBarBehavior.floating),
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(99)),
+                            child: Row(
+                              children: [
+                                Icon(Icons.download_rounded, size: 13, color: c.accent),
+                                const SizedBox(width: 3),
+                                Text('CSV', style: TextStyle(fontSize: 10.6, fontWeight: FontWeight.w800, color: c.accent)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -265,6 +332,26 @@ class _CostScreenState extends State<CostScreen> {
       ],
     );
   }
+
+  Widget _contractTile(AppColors c, String title, double amount, String badge, bool active) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: active ? c.accentSoft : c.subtle,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: active ? c.accent.withValues(alpha: 0.45) : c.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.6, fontWeight: FontWeight.w700, color: c.textSecondary)),
+              const SizedBox(height: 3),
+              Text(formatInr(amount), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.6, fontWeight: FontWeight.w800, color: active ? c.accent : c.textPrimary)),
+              Text(badge, style: TextStyle(fontSize: 9.8, fontWeight: FontWeight.w700, color: active ? c.accent : c.good)),
+            ],
+          ),
+        ),
+      );
 
   Widget _emiSlider(AppColors c, String label, String val, double cur, double min, double max, ValueChanged<double> onChanged) => Column(
         children: [

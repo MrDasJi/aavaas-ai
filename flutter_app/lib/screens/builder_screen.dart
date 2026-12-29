@@ -69,9 +69,53 @@ class _BuilderScreenState extends State<BuilderScreen> {
   int _floorIdx = 0;
   String? _selectedId;
   String _dragMode = 'none'; // 'move' | 'tl' | 'tr' | 'bl' | 'br'
-  final double _snapFt = 0.5;
+  double _snapFt = 0.5;
   bool _showMeasure = true;
   bool _snapEnabled = true;
+
+  void _cycleSnap() {
+    setState(() {
+      if (_snapFt <= 0.25) {
+        _snapFt = 0.5;
+      } else if (_snapFt <= 0.5) {
+        _snapFt = 1.0;
+      } else {
+        _snapFt = 0.25;
+      }
+    });
+  }
+
+  void _autoTidyOverlaps() {
+    _pushUndo();
+    setState(() {
+      final rooms = _curRooms;
+      final plotW = widget.brief.width;
+      final plotL = widget.brief.length;
+      for (var pass = 0; pass < 4; pass++) {
+        for (var i = 0; i < rooms.length; i++) {
+          final a = rooms[i];
+          if (_lockedIds.contains(a.id)) continue;
+          for (var j = 0; j < rooms.length; j++) {
+            if (i == j) continue;
+            final b = rooms[j];
+            final ra = Rect.fromLTWH(a.x, a.y, a.w, a.h);
+            final rb = Rect.fromLTWH(b.x, b.y, b.w, b.h);
+            if (ra.overlaps(rb)) {
+              final ix = ra.intersect(rb);
+              if (ix.width < ix.height) {
+                a.x = _snap((a.x >= b.x ? b.x + b.w : b.x - a.w).clamp(0.0, max(0.0, plotW - a.w)));
+              } else {
+                a.y = _snap((a.y >= b.y ? b.y + b.h : b.y - a.h).clamp(0.0, max(0.0, plotL - a.h)));
+              }
+            }
+          }
+        }
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Auto-tidy shifted unlocked overlapping rooms.'), behavior: SnackBarBehavior.floating),
+    );
+  }
 
   @override
   void initState() {
@@ -582,6 +626,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         setState(() { _curRooms.removeWhere((x) => x.id == sel.id); _selectedId = null; });
                       }, danger: true),
                     ],
+                    _dockBtn(c, Icons.grid_4x4_rounded, _snapFt == 0.25 ? 'Snap 3"' : (_snapFt == 0.5 ? 'Snap 6"' : 'Snap 1\''), _cycleSnap),
+                    if (conflicts > 0) _dockBtn(c, Icons.cleaning_services_rounded, 'Auto-Tidy', _autoTidyOverlaps),
                     _dockBtn(c, Icons.auto_fix_high_rounded, 'AI Reset', () {
                       _pushUndo();
                       final fresh = generateAllVariants(b).first;
@@ -656,6 +702,28 @@ class _CreatorCanvasPainter extends CustomPainter {
   final AppColors colors;
   final int floorIdx;
 
+  void _drawChain(Canvas canvas, Offset a, Offset b, String label, Color col) {
+    if ((b - a).distance < 10) return;
+    final lp = Paint()..color = col..strokeWidth = 1.2;
+    canvas.drawLine(a, b, lp);
+    final isHoriz = (b.dy - a.dy).abs() < (b.dx - a.dx).abs();
+    if (isHoriz) {
+      canvas.drawLine(Offset(a.dx, a.dy - 4), Offset(a.dx, a.dy + 4), lp);
+      canvas.drawLine(Offset(b.dx, b.dy - 4), Offset(b.dx, b.dy + 4), lp);
+    } else {
+      canvas.drawLine(Offset(a.dx - 4, a.dy), Offset(a.dx + 4, a.dy), lp);
+      canvas.drawLine(Offset(b.dx - 4, b.dy), Offset(b.dx + 4, b.dy), lp);
+    }
+    final tp = TextPainter(
+      text: TextSpan(text: label, style: TextStyle(fontSize: 7.4, fontWeight: FontWeight.w900, color: col)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final mid = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+    final bg = Rect.fromCenter(center: mid, width: tp.width + 6, height: tp.height + 2);
+    canvas.drawRRect(RRect.fromRectAndRadius(bg, const Radius.circular(3)), Paint()..color = isDark ? const Color(0xEE101716) : const Color(0xEEFFFFFF));
+    tp.paint(canvas, Offset(mid.dx - tp.width / 2, mid.dy - tp.height / 2));
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final plotRect = Rect.fromLTWH(ox, oy, drawW, drawH);
@@ -675,11 +743,13 @@ class _CreatorCanvasPainter extends CustomPainter {
     canvas.drawRect(plotRect, Paint()..color = isDark ? const Color(0xFF475569) : const Color(0xFF8C8C88)..style = PaintingStyle.stroke..strokeWidth = max(4.0, tO));
     canvas.drawRect(plotRect, Paint()..color = colors.blueprintWall..style = PaintingStyle.stroke..strokeWidth = 1.2);
 
+    RoomRect? selRoom;
     // Rooms
     for (final r in rooms) {
       final sp = _kRoomCatalog.firstWhere((e) => e.type == r.type, orElse: () => _kRoomCatalog.first);
       final rect = Rect.fromLTWH(ox + r.x * scale, oy + r.y * scale, r.w * scale, r.h * scale);
       final sel = r.id == selectedId;
+      if (sel) selRoom = r;
       final bad = overlapCheck(r);
       final locked = lockedIds.contains(r.id);
 
@@ -691,6 +761,15 @@ class _CreatorCanvasPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = sel ? 2.6 : 1.4,
       );
+
+      // Live Window blue double-bars on Creator canvas!
+      final wp = Paint()..color = const Color(0xFF0284C7)..strokeWidth = 2.6;
+      for (final wSide in r.winWalls) {
+        if (wSide == 'top' && rect.width > 18) canvas.drawLine(Offset(rect.center.dx - 10, rect.top), Offset(rect.center.dx + 10, rect.top), wp);
+        if (wSide == 'bottom' && rect.width > 18) canvas.drawLine(Offset(rect.center.dx - 10, rect.bottom), Offset(rect.center.dx + 10, rect.bottom), wp);
+        if (wSide == 'left' && rect.height > 18) canvas.drawLine(Offset(rect.left, rect.center.dy - 10), Offset(rect.left, rect.center.dy + 10), wp);
+        if (wSide == 'right' && rect.height > 18) canvas.drawLine(Offset(rect.right, rect.center.dy - 10), Offset(rect.right, rect.center.dy + 10), wp);
+      }
 
       // Door indicator bar
       if (r.doorWall != 'none') {
@@ -719,6 +798,35 @@ class _CreatorCanvasPainter extends CustomPainter {
       }
     }
 
+    // Live 4-Way Multi-Room Clearance Dimension Chains for selected room!
+    if (showMeasure && selRoom != null) {
+      final sr = selRoom;
+      var leftEdge = 0.0;
+      var rightEdge = brief.width;
+      var topEdge = 0.0;
+      var botEdge = brief.length;
+      for (final o in rooms) {
+        if (o.id == sr.id) continue;
+        final overlapY = o.y < sr.y + sr.h - 0.1 && o.y + o.h > sr.y + 0.1;
+        final overlapX = o.x < sr.x + sr.w - 0.1 && o.x + o.w > sr.x + 0.1;
+        if (overlapY) {
+          if (o.x + o.w <= sr.x + 0.1 && o.x + o.w > leftEdge) leftEdge = o.x + o.w;
+          if (o.x >= sr.x + sr.w - 0.1 && o.x < rightEdge) rightEdge = o.x;
+        }
+        if (overlapX) {
+          if (o.y + o.h <= sr.y + 0.1 && o.y + o.h > topEdge) topEdge = o.y + o.h;
+          if (o.y >= sr.y + sr.h - 0.1 && o.y < botEdge) botEdge = o.y;
+        }
+      }
+      final midY = oy + (sr.y + sr.h / 2) * scale;
+      final midX = ox + (sr.x + sr.w / 2) * scale;
+      final chainCol = const Color(0xFFD97706);
+      if (sr.x - leftEdge >= 0.3) _drawChain(canvas, Offset(ox + leftEdge * scale, midY), Offset(ox + sr.x * scale, midY), formatDimFt(sr.x - leftEdge), chainCol);
+      if (rightEdge - (sr.x + sr.w) >= 0.3) _drawChain(canvas, Offset(ox + (sr.x + sr.w) * scale, midY), Offset(ox + rightEdge * scale, midY), formatDimFt(rightEdge - (sr.x + sr.w)), chainCol);
+      if (sr.y - topEdge >= 0.3) _drawChain(canvas, Offset(midX, oy + topEdge * scale), Offset(midX, oy + sr.y * scale), formatDimFt(sr.y - topEdge), chainCol);
+      if (botEdge - (sr.y + sr.h) >= 0.3) _drawChain(canvas, Offset(midX, oy + (sr.y + sr.h) * scale), Offset(midX, oy + botEdge * scale), formatDimFt(botEdge - (sr.y + sr.h)), chainCol);
+    }
+
     // Exterior dimension labels
     if (showMeasure) {
       final dt = TextPainter(
@@ -727,7 +835,7 @@ class _CreatorCanvasPainter extends CustomPainter {
       )..layout();
       dt.paint(canvas, Offset(ox + drawW / 2 - dt.width / 2, oy - 16));
       final lb = TextPainter(
-        text: TextSpan(text: 'ROAD (${brief.facing})', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: colors.textSecondary)),
+        text: TextSpan(text: floorIdx == 0 ? 'ROAD (${brief.facing}) · ${brief.roadWidthFt.toInt()} FT' : 'UPPER BALCONY OVERHANG (${brief.facing})', style: TextStyle(fontSize: 8.2, fontWeight: FontWeight.w800, color: colors.textSecondary)),
         textDirection: TextDirection.ltr,
       )..layout();
       lb.paint(canvas, Offset(ox + drawW / 2 - lb.width / 2, oy + drawH + 5));
