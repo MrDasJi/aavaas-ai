@@ -198,15 +198,17 @@ const Map<String, Map<String, String>> _strings = {
 
 const Map<String, Map<String, String>> _rooms = {
   'en': {
-    'living': 'Living Hall', 'master': 'Master Bed', 'bedroom': 'Bedroom', 'guest': 'Guest Room',
-    'kitchen': 'Kitchen', 'dining': 'Dining', 'bath': 'Bath / WC', 'pooja': 'Pooja',
-    'stair': 'Staircase', 'parking': 'Parking', 'garden': 'Garden', 'courtyard': 'Courtyard',
+    'living': 'Living Hall', 'drawing': 'Drawing Room', 'master': 'Master Bed', 'bedroom': 'Bedroom', 'guest': 'Guest Room',
+    'kitchen': 'Kitchen', 'dining': 'Dining', 'bath': 'Bath / WC', 'wc': 'Toilet (WC)', 'pooja': 'Pooja',
+    'stair': 'Staircase', 'parking': 'Car Parking', 'bike': 'Bike Porch', 'shop': 'Shop', 'ots': 'OTS Shaft',
+    'store': 'Store', 'garden': 'Garden', 'courtyard': 'Courtyard',
     'balcony': 'Balcony', 'study': 'Study', 'utility': 'Utility', 'lift': 'Lift',
   },
   'hi': {
-    'living': 'बैठक हॉल', 'master': 'मास्टर बेड', 'bedroom': 'बेडरूम', 'guest': 'गेस्ट रूम',
-    'kitchen': 'रसोईघर', 'dining': 'डाइनिंग', 'bath': 'बाथरूम', 'pooja': 'पूजा घर',
-    'stair': 'सीढ़ियां', 'parking': 'पार्किंग', 'garden': 'बगीचा', 'courtyard': 'आंगन',
+    'living': 'बैठक हॉल', 'drawing': 'ड्रॉइंग रूम', 'master': 'मास्टर बेड', 'bedroom': 'बेडरूम', 'guest': 'गेस्ट रूम',
+    'kitchen': 'रसोईघर', 'dining': 'डाइनिंग', 'bath': 'बाथरूम', 'wc': 'शौचालय (WC)', 'pooja': 'पूजा घर',
+    'stair': 'सीढ़ियां', 'parking': 'कार पार्किंग', 'bike': 'बाइक पोर्च', 'shop': 'दुकान (शॉप)', 'ots': 'OTS शाफ्ट',
+    'store': 'स्टोर रूम', 'garden': 'बगीचा', 'courtyard': 'आंगन',
     'balcony': 'बालकनी', 'study': 'स्टडी', 'utility': 'यूटिलिटी', 'lift': 'लिफ्ट',
   },
 };

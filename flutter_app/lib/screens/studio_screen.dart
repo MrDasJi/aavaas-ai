@@ -18,6 +18,7 @@ class StudioScreen extends StatefulWidget {
     required this.isDark,
     required this.onSave,
     required this.onShare,
+    this.onEditInCreator,
   });
 
   final List<HousePlan> variants;
@@ -28,6 +29,7 @@ class StudioScreen extends StatefulWidget {
   final bool isDark;
   final VoidCallback onSave;
   final VoidCallback onShare;
+  final VoidCallback? onEditInCreator;
 
   @override
   State<StudioScreen> createState() => _StudioScreenState();
@@ -42,6 +44,16 @@ class _StudioScreenState extends State<StudioScreen> {
   String? _selectedRoomId;
   bool _dims = true, _area = true, _furn = true, _vastu = false, _cols = true, _sun = false, _mep = false;
   double _yaw = -0.62, _pitch = 0.54, _zoom = 1.0, _explode = 0.0, _sunAngle = 0.85;
+
+  @override
+  void didUpdateWidget(covariant StudioScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final plan = widget.variants[widget.activeVariantIdx.clamp(0, widget.variants.length - 1)];
+    if (_floorIdx >= plan.floors.length) {
+      _floorIdx = 0;
+      _selectedRoomId = null;
+    }
+  }
 
   void _openFullscreen(HousePlan plan, int safeFloor, AppColors c) {
     Navigator.of(context).push(
@@ -132,7 +144,7 @@ class _StudioScreenState extends State<StudioScreen> {
               _tweakChip(c, b.washroomMode == 'separate' ? '✓ Sep WC' : 'Sep WC', b.washroomMode == 'separate', () => widget.onQuickTweak('wc', 'separate')),
               _tweakChip(c, b.extras['ots'] == true ? '✓ OTS' : '+ OTS', b.extras['ots'] == true, () => widget.onQuickTweak('ots', '')),
               _tweakChip(c, b.floors >= 2 ? '✓ 1st Flr' : '+ 1st Flr', b.floors >= 2, () => widget.onQuickTweak('floor1', '')),
-              _tweakChip(c, '${b.outerWallIn.toInt()}" Wall', b.outerWallIn >= 9, () => widget.onQuickTweak('wall', '')),
+              _tweakChip(c, '${b.outerWallIn}"+${(b.plasterSideIn * 2).toStringAsFixed(1)}"W', b.outerWallIn >= 9, () => widget.onQuickTweak('wall', '')),
               _tweakChip(c, '⇄ Stair', false, () => widget.onQuickTweak('stair', '')),
             ],
           ),
@@ -346,6 +358,22 @@ class _StudioScreenState extends State<StudioScreen> {
 
         Row(
           children: [
+            if (widget.onEditInCreator != null) ...[
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: widget.onEditInCreator,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.accentSoft,
+                    foregroundColor: c.accent,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                  icon: const Icon(Icons.design_services_rounded, size: 17),
+                  label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: widget.onSave,
@@ -354,7 +382,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 label: Text(tr(widget.lang, 'savePlan'), style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: FilledButton.icon(
                 onPressed: widget.onShare,

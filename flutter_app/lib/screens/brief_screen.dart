@@ -3,6 +3,7 @@ import '../data/india_data.dart';
 import '../engines/cost_engine.dart';
 import '../engines/naksha_engine.dart';
 import '../engines/prompt_parser.dart';
+import '../engines/wall_math.dart';
 import '../i18n/translations.dart';
 import '../models/house_models.dart';
 import '../theme/app_themes.dart';
@@ -31,6 +32,8 @@ class _BriefScreenState extends State<BriefScreen> {
   final _promptCtrl = TextEditingController();
   late final TextEditingController _wCtrl;
   late final TextEditingController _lCtrl;
+  late final TextEditingController _roadCtrl;
+  late final TextEditingController _nameCtrl;
   late final TextEditingController _blCtrl;
   late final TextEditingController _bwCtrl;
   late final TextEditingController _bhCtrl;
@@ -40,6 +43,8 @@ class _BriefScreenState extends State<BriefScreen> {
     super.initState();
     _wCtrl = TextEditingController(text: _fmt(widget.brief.width));
     _lCtrl = TextEditingController(text: _fmt(widget.brief.length));
+    _roadCtrl = TextEditingController(text: _fmt(widget.brief.roadWidthFt));
+    _nameCtrl = TextEditingController(text: widget.brief.customName);
     _blCtrl = TextEditingController(text: _fmt(widget.brief.brickLenMm));
     _bwCtrl = TextEditingController(text: _fmt(widget.brief.brickWidMm));
     _bhCtrl = TextEditingController(text: _fmt(widget.brief.brickHgtMm));
@@ -50,6 +55,7 @@ class _BriefScreenState extends State<BriefScreen> {
   void _syncTextFromBrief() {
     _wCtrl.text = _fmt(widget.brief.width);
     _lCtrl.text = _fmt(widget.brief.length);
+    _roadCtrl.text = _fmt(widget.brief.roadWidthFt);
     _blCtrl.text = _fmt(widget.brief.brickLenMm);
     _bwCtrl.text = _fmt(widget.brief.brickWidMm);
     _bhCtrl.text = _fmt(widget.brief.brickHgtMm);
@@ -60,6 +66,8 @@ class _BriefScreenState extends State<BriefScreen> {
     _promptCtrl.dispose();
     _wCtrl.dispose();
     _lCtrl.dispose();
+    _roadCtrl.dispose();
+    _nameCtrl.dispose();
     _blCtrl.dispose();
     _bwCtrl.dispose();
     _bhCtrl.dispose();
@@ -274,6 +282,33 @@ class _BriefScreenState extends State<BriefScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _nameCtrl,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.textPrimary),
+                        decoration: InputDecoration(
+                          labelText: 'Project Name (optional)',
+                          hintText: 'e.g. Sharma Niwas',
+                          labelStyle: TextStyle(fontSize: 11, color: c.textMuted),
+                          filled: true,
+                          fillColor: c.subtle,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.border)),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.border)),
+                        ),
+                        onChanged: (txt) { b.customName = txt; widget.onChanged(); },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _numField(c, 'Road (ft)', _roadCtrl, (v) { b.roadWidthFt = v.clamp(8, 100); widget.onChanged(); }),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: b.city,
                   dropdownColor: c.surface,
@@ -356,6 +391,8 @@ class _BriefScreenState extends State<BriefScreen> {
                     ('courtyard', 'Courtyard'), ('balcony', 'Balcony'), ('garden', 'Garden'),
                     ('study', 'Study'), ('store', 'Store'), ('utility', 'Wash Area'),
                     ('lift', 'Lift'), ('solar', 'Solar'), ('rainwater', 'Rainwater'), ('terraceGarden', 'Terrace'),
+                    ('wardrobe', 'Wardrobes'), ('tvUnit', 'TV Unit'), ('falseCeiling', 'False Ceiling'),
+                    ('evCharger', 'EV Charger'), ('cctv', 'CCTV'), ('overheadTank', 'OH Tank'),
                   ].map((e) {
                     final on = b.extras[e.$1] == true;
                     return FilterChip(
@@ -385,18 +422,66 @@ class _BriefScreenState extends State<BriefScreen> {
         ),
         const SizedBox(height: 12),
 
-        // 3. Wall Thickness, Brick Size & Foundation Soil Card
+        // 3. Wall Thickness, Plaster Deduction, Brick Size & Foundation Soil Card
         Card(
           child: Padding(
             padding: const EdgeInsets.all(15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _sec(c, 'Wall Width, Brick Size (mm) & Foundation'),
+                _sec(c, 'Wall Width, Plaster Deduction & Brick Size'),
                 const SizedBox(height: 8),
-                Text('Outer Wall Thickness', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                Text('Outer Brick Wall Thickness', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
                 const SizedBox(height: 5),
-                _segRow(c, const [('9', '9" (230mm)'), ('8', '8" (200mm)'), ('4.5', '4.5" (115mm)')], b.outerWallIn == 9 ? '9' : (b.outerWallIn == 8 ? '8' : '4.5'), (v) { b.outerWallIn = double.parse(v); widget.onChanged(); }),
+                _segRow(c, const [('4.5', '4.5" Brick'), ('8', '8" Block'), ('9', '9" Brick')], b.outerWallIn == 9 ? '9' : (b.outerWallIn == 8 ? '8' : '4.5'), (v) { b.outerWallIn = double.parse(v); widget.onChanged(); }),
+                const SizedBox(height: 8),
+                Text('Inner Partition Brick Wall', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 5),
+                _segRow(c, const [('4', '4" (100mm)'), ('4.5', '4.5" (115mm)'), ('6', '6" (150mm)')], b.innerWallIn == 4 ? '4' : (b.innerWallIn == 6 ? '6' : '4.5'), (v) { b.innerWallIn = double.parse(v); widget.onChanged(); }),
+                const SizedBox(height: 8),
+                Text('Plaster Thickness per Side (Both Sides Counted)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 5),
+                _segRow(c, const [('0', '0" None'), ('0.5', '0.5" (1" tot)'), ('0.75', '0.75" (1.5")'), ('1', '1" (2" tot)')],
+                    b.plasterSideIn == 0 ? '0' : (b.plasterSideIn == 0.5 ? '0.5' : (b.plasterSideIn == 1.0 ? '1' : '0.75')),
+                    (v) { b.plasterSideIn = double.parse(v); widget.onChanged(); }),
+                const SizedBox(height: 8),
+                Builder(builder: (_) {
+                  final vParts = (b.width >= 15 || b.extras['shop'] == true) ? 1 : 0;
+                  final wd = computeExactWallDeduction(
+                    plotWidthFt: b.width,
+                    plotLengthFt: b.length,
+                    outerWallIn: b.outerWallIn,
+                    innerWallIn: b.innerWallIn,
+                    plasterPerSideIn: b.plasterSideIn,
+                    verticalPartitions: vParts,
+                  );
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: c.accentSoft,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: c.accent.withValues(alpha: 0.35)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('LIVE WALL + PLASTER DEDUCTION (${wd.wallCountX} walls across width)',
+                            style: TextStyle(fontSize: 10.2, fontWeight: FontWeight.w800, color: c.accent, letterSpacing: 0.4)),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Outer ${b.outerWallIn}" + ${(b.plasterSideIn * 2).toStringAsFixed(1)}" pl = ${wd.outerFinishedIn.toStringAsFixed(1)}"  ·  Inner = ${wd.innerFinishedIn.toStringAsFixed(1)}"',
+                          style: TextStyle(fontSize: 11.4, fontWeight: FontWeight.w700, color: c.textPrimary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${wd.totalPlotWidthIn.toInt()}" − ${wd.totalWallWidthIn.toStringAsFixed(1)}" = ${wd.netClearWidthIn.toStringAsFixed(1)}" (${fmtInchesToFtIn(wd.netClearWidthIn)} clear) · ${wd.efficiencyPct}% carpet',
+                          style: TextStyle(fontSize: 11.4, fontWeight: FontWeight.w600, color: c.textSecondary),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
                 const SizedBox(height: 10),
                 Text('Brick / Block Preset', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
                 const SizedBox(height: 5),
@@ -448,7 +533,7 @@ class _BriefScreenState extends State<BriefScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        Center(child: Text('Aavaas AI v2.0 PRO · Developed by ARD Corp', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textMuted))),
+        Center(child: Text('Aavaas AI v4.0 PRO · Developed by ARD Corp', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textMuted))),
       ],
     );
   }

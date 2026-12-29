@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../engines/engineering_engine.dart';
+import '../engines/wall_math.dart';
 import '../i18n/translations.dart';
 import '../models/house_models.dart';
 import '../theme/app_themes.dart';
@@ -143,58 +144,78 @@ class NakshaPainter extends CustomPainter {
       }
     }
 
-    // Title Header Block (matches user's reference plan!)
+    // Title Header Block with exact Wall+Plaster Deduction!
+    final vParts = (plan.brief.width >= 15 || fl.rooms.any((r) => r.type == 'shop')) ? 1 : 0;
+    final wd = computeExactWallDeduction(
+      plotWidthFt: plan.brief.width,
+      plotLengthFt: plan.brief.length,
+      outerWallIn: plan.brief.outerWallIn,
+      innerWallIn: plan.brief.innerWallIn,
+      plasterPerSideIn: plan.brief.plasterSideIn,
+      verticalPartitions: vParts,
+    );
     if (!compact) {
-      final floorTitle = floorIdx == 0 ? 'GROUND FLOOR PLAN' : (floorIdx == 1 ? 'FUTURE 1ST FLOOR PLAN' : 'FLOOR $floorIdx PLAN');
+      final floorTitle = floorIdx == 0 ? 'GROUND FLOOR PLAN' : (floorIdx == 1 ? 'FIRST FLOOR PLAN' : 'FLOOR $floorIdx PLAN');
       final title = _tp(
-        'INDIAN HOUSE DESIGN - $floorTitle',
-        TextStyle(fontSize: 10.6, fontWeight: FontWeight.w900, color: ink, letterSpacing: 0.35),
+        'AAVAAS AI v4 · $floorTitle',
+        TextStyle(fontSize: 10.4, fontWeight: FontWeight.w900, color: ink, letterSpacing: 0.35),
         maxW: size.width - 20,
         maxLines: 1,
       );
-      title.paint(canvas, Offset(size.width / 2 - title.width / 2, 9));
+      title.paint(canvas, Offset(size.width / 2 - title.width / 2, 8));
       final subLine = _tp(
-        'PLOT: ${plan.brief.width.toInt()}\' × ${plan.brief.length.toInt()}\' (${plan.plotArea} SQ.FT.) | FACING: ${_fullDir(plan.brief.facing)} | ${tech ? "TECHNICAL CAD" : "MATERIAL RENDER"}',
-        TextStyle(fontSize: 7.0, fontWeight: FontWeight.w700, color: sub, letterSpacing: 0.25),
-        maxW: size.width - 16,
+        'PLOT: ${plan.brief.width.toInt()}\'×${plan.brief.length.toInt()}\' (${plan.plotArea} SF) · WALLS ${wd.outerFinishedIn.toStringAsFixed(1)}" FIN. (−${wd.totalWallWidthIn.toStringAsFixed(0)}" / ${wd.wallCountX}W) · CLEAR ${fmtInchesToFtIn(wd.netClearWidthIn)}',
+        TextStyle(fontSize: 6.4, fontWeight: FontWeight.w800, color: sub, letterSpacing: 0.15),
+        maxW: size.width - 14,
         maxLines: 1,
       );
-      subLine.paint(canvas, Offset(size.width / 2 - subLine.width / 2, 23));
+      subLine.paint(canvas, Offset(size.width / 2 - subLine.width / 2, 22));
     }
 
-    // Asphalt Road + Sidewalk Curbs + Pedestrian Line (front/bottom edge)
+    // Asphalt Road + Sidewalk Curbs (Ground Floor ONLY — upper floors show Balcony / Slab Overhang!)
     if (!compact) {
       final curbY = m.oy + m.drawH + 2;
-      if (!tech) {
-        // Sidewalk pavers left/right of entrance gate
-        final swPaint = Paint()..color = const Color(0xFFC9C4BA);
-        canvas.drawRect(Rect.fromLTWH(m.ox - 18, curbY, m.drawW + 36, 10), swPaint);
-        final lineP = Paint()..color = const Color(0xFF9C968B)..strokeWidth = 0.6;
-        for (var x = m.ox - 18; x < m.ox + m.drawW + 18; x += 7) {
-          canvas.drawLine(Offset(x, curbY), Offset(x, curbY + 10), lineP);
+      if (floorIdx == 0) {
+        if (!tech) {
+          final swPaint = Paint()..color = const Color(0xFFC9C4BA);
+          canvas.drawRect(Rect.fromLTWH(m.ox - 18, curbY, m.drawW + 36, 10), swPaint);
+          final lineP = Paint()..color = const Color(0xFF9C968B)..strokeWidth = 0.6;
+          for (var x = m.ox - 18; x < m.ox + m.drawW + 18; x += 7) {
+            canvas.drawLine(Offset(x, curbY), Offset(x, curbY + 10), lineP);
+          }
+          canvas.drawRect(Rect.fromLTWH(m.ox - 18, curbY + 10, m.drawW + 36, 22), Paint()..color = const Color(0xFF5A5D60));
+          final dash = Paint()..color = Colors.white.withValues(alpha: 0.85)..strokeWidth = 1.6;
+          for (var x = m.ox - 10; x < m.ox + m.drawW + 12; x += 16) {
+            canvas.drawLine(Offset(x, curbY + 21), Offset(min(x + 8, m.ox + m.drawW + 12), curbY + 21), dash);
+          }
+          final rd = _tp(
+            '${_fullDir(plan.brief.facing)} - ${plan.brief.roadWidthFt.toInt()} FT ROAD (GROUND ACCESS)',
+            const TextStyle(fontSize: 6.9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.6),
+            maxW: m.drawW + 36,
+            maxLines: 1,
+          );
+          rd.paint(canvas, Offset(m.ox + m.drawW / 2 - rd.width / 2, curbY + 21 - rd.height / 2));
+        } else {
+          final rd = _tp(
+            '${_fullDir(plan.brief.facing)} - ${plan.brief.roadWidthFt.toInt()} FT ROAD',
+            TextStyle(fontSize: 7.4, fontWeight: FontWeight.w800, color: ink, letterSpacing: 0.6),
+            maxW: m.drawW + 30,
+            maxLines: 1,
+          );
+          rd.paint(canvas, Offset(m.ox + m.drawW / 2 - rd.width / 2, curbY + 13));
         }
-        // Asphalt road
-        canvas.drawRect(Rect.fromLTWH(m.ox - 18, curbY + 10, m.drawW + 36, 22), Paint()..color = const Color(0xFF5A5D60));
-        // Dashed road center stripes
-        final dash = Paint()..color = Colors.white.withValues(alpha: 0.85)..strokeWidth = 1.6;
-        for (var x = m.ox - 10; x < m.ox + m.drawW + 12; x += 16) {
-          canvas.drawLine(Offset(x, curbY + 21), Offset(min(x + 8, m.ox + m.drawW + 12), curbY + 21), dash);
-        }
-        final rd = _tp(
-          '${_fullDir(plan.brief.facing)} - ${plan.brief.width.toInt()} FT ROAD',
-          const TextStyle(fontSize: 7.4, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.7),
-          maxW: m.drawW + 30,
-          maxLines: 1,
-        );
-        rd.paint(canvas, Offset(m.ox + m.drawW / 2 - rd.width / 2, curbY + 21 - rd.height / 2));
       } else {
-        final rd = _tp(
-          '${_fullDir(plan.brief.facing)} - ${plan.brief.width.toInt()} FT ROAD',
-          TextStyle(fontSize: 7.6, fontWeight: FontWeight.w800, color: ink, letterSpacing: 0.6),
-          maxW: m.drawW + 30,
+        // Upper floor balcony / overhang line (NO road, NO car parking!)
+        final ohRect = Rect.fromLTWH(m.ox, curbY + 1, m.drawW, 18);
+        canvas.drawRect(ohRect, Paint()..color = tech ? const Color(0x181D4ED8) : const Color(0xFFE0F2FE));
+        canvas.drawRect(ohRect, Paint()..color = const Color(0xFF0284C7)..style = PaintingStyle.stroke..strokeWidth = 0.9);
+        final oh = _tp(
+          'UPPER FLOOR LEVEL · FRONT OVERHANG / BALCONY (NO GROUND PARKING OR SHOP)',
+          TextStyle(fontSize: 6.2, fontWeight: FontWeight.w800, color: tech ? ink : const Color(0xFF0369A1), letterSpacing: 0.3),
+          maxW: m.drawW + 24,
           maxLines: 1,
         );
-        rd.paint(canvas, Offset(m.ox + m.drawW / 2 - rd.width / 2, curbY + 13));
+        oh.paint(canvas, Offset(m.ox + m.drawW / 2 - oh.width / 2, curbY + 10 - oh.height / 2));
       }
     }
 
@@ -231,16 +252,16 @@ class NakshaPainter extends CustomPainter {
       }
     }
 
-    // 2. Real Diagonally-Hatched Masonry Walls (9" outer, 4.5" inner!)
-    final outT = compact ? 2.4 : max(4.8, (plan.brief.outerWallIn / 12.0) * m.scale * 0.95).clamp(4.8, 9.5);
-    final inT = compact ? 1.3 : max(2.8, (plan.brief.innerWallIn / 12.0) * m.scale * 0.95).clamp(2.8, 5.8);
+    // 2. Real Diagonally-Hatched Masonry Walls (brick + dual-side plaster finished thickness!)
+    final outT = compact ? 2.4 : max(4.6, (plan.brief.finishedOuterWallIn / 12.0) * m.scale * 1.05).clamp(4.6, 10.5);
+    final inT = compact ? 1.3 : max(2.8, (plan.brief.finishedInnerWallIn / 12.0) * m.scale * 1.05).clamp(2.8, 6.8);
     final wallFill = tech ? const Color(0xFFB8C4D0) : const Color(0xFFA0A09C);
     final wallEdge = tech ? const Color(0xFF283A4A) : const Color(0xFF3E3B37);
 
     // Draw interior partitions with hatched masonry look
     for (final r in fl.rooms) {
       final rect = Rect.fromLTWH(m.ox + r.x * m.scale, m.oy + r.y * m.scale, r.w * m.scale, r.h * m.scale);
-      if (r.type == 'parking') continue;
+      if (r.type == 'parking' || r.type == 'bike') continue;
       canvas.drawRect(rect, Paint()..color = wallFill..style = PaintingStyle.stroke..strokeWidth = inT);
       canvas.drawRect(rect, Paint()..color = r.id == selectedRoomId ? colors.accent : wallEdge..style = PaintingStyle.stroke..strokeWidth = r.id == selectedRoomId ? 2.0 : 0.9);
     }
@@ -258,7 +279,7 @@ class NakshaPainter extends CustomPainter {
     if (!compact) {
       for (final r in fl.rooms) {
         final rect = Rect.fromLTWH(m.ox + r.x * m.scale, m.oy + r.y * m.scale, r.w * m.scale, r.h * m.scale);
-        if (r.type == 'shop') {
+        if (r.type == 'shop' && floorIdx == 0) {
           _drawShopShutter(canvas, rect, tech);
         } else {
           _drawDoorSwing(canvas, r, rect, paper, ink, r.isMainEntrance);
@@ -377,7 +398,12 @@ class NakshaPainter extends CustomPainter {
         final tblRect = Rect.fromLTWH(12, tblY, tblW, 44);
         canvas.drawRect(tblRect, Paint()..color = paper);
         canvas.drawRect(tblRect, Paint()..color = ink..style = PaintingStyle.stroke..strokeWidth = 0.9);
-        final hdr = _tp('DOOR & WINDOW SCHEDULE · ARD CORP', TextStyle(fontSize: 6.2, fontWeight: FontWeight.w900, color: ink), maxW: tblW - 4, maxLines: 1);
+        final hdr = _tp(
+          'DOOR/WIN · WALL ${plan.brief.outerWallIn}"+${(plan.brief.plasterSideIn * 2).toStringAsFixed(1)}"PL=${plan.brief.finishedOuterWallIn.toStringAsFixed(1)}"',
+          TextStyle(fontSize: 5.8, fontWeight: FontWeight.w900, color: ink),
+          maxW: tblW - 4,
+          maxLines: 1,
+        );
         hdr.paint(canvas, Offset(16, tblY + 2));
         canvas.drawLine(Offset(12, tblY + 12), Offset(12 + tblW, tblY + 12), Paint()..color = ink..strokeWidth = 0.7);
         for (var i = 0; i < dw.length; i++) {
@@ -387,8 +413,13 @@ class NakshaPainter extends CustomPainter {
           rt.paint(canvas, Offset(16, rowY));
         }
       } else {
-        // Subtle ARD Corp badge at bottom-right
-        final bTxt = _tp('AAVAAS AI · ARD CORP', TextStyle(fontSize: 6.6, fontWeight: FontWeight.w900, color: colors.accent, letterSpacing: 0.7), maxLines: 1);
+        final wNote = _tp(
+          'Wall: ${plan.brief.outerWallIn}"+${(plan.brief.plasterSideIn * 2).toStringAsFixed(1)}" pl. = ${plan.brief.finishedOuterWallIn.toStringAsFixed(1)}" fin. · Clear ${fmtInchesToFtIn(wd.netClearWidthIn)}',
+          TextStyle(fontSize: 6.2, fontWeight: FontWeight.w700, color: sub),
+          maxLines: 1,
+        );
+        wNote.paint(canvas, Offset(12, size.height - 13));
+        final bTxt = _tp('AAVAAS AI v4 · ARD CORP', TextStyle(fontSize: 6.5, fontWeight: FontWeight.w900, color: colors.accent, letterSpacing: 0.6), maxLines: 1);
         bTxt.paint(canvas, Offset(size.width - bTxt.width - 12, size.height - 13));
       }
     }
@@ -418,9 +449,9 @@ class NakshaPainter extends CustomPainter {
       for (var y = rect.top; y < rect.bottom; y += 8) {
         canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), g);
       }
-    } else if (r.type == 'parking') {
+    } else if (r.type == 'parking' || r.type == 'bike') {
       // Cobblestone paver tiles!
-      canvas.drawRect(rect, Paint()..color = const Color(0xFFC7C3BB));
+      canvas.drawRect(rect, Paint()..color = r.type == 'bike' ? const Color(0xFFD5D1C8) : const Color(0xFFC7C3BB));
       final g = Paint()..color = const Color(0xFF9E998F)..strokeWidth = 0.6;
       var row = 0;
       for (var y = rect.top; y < rect.bottom; y += 7) {
@@ -431,6 +462,14 @@ class NakshaPainter extends CustomPainter {
         }
         row++;
       }
+    } else if (r.type == 'balcony') {
+      canvas.drawRect(rect, Paint()..color = const Color(0xFFDCEBF5));
+      final g = Paint()..color = const Color(0xFF94BDD6)..strokeWidth = 0.6;
+      for (var x = rect.left; x < rect.right; x += 10) {
+        canvas.drawLine(Offset(x, rect.top), Offset(x, rect.bottom), g);
+      }
+      // Subtle glass railing stripe along front edge
+      canvas.drawLine(Offset(rect.left + 2, rect.bottom - 2.5), Offset(rect.right - 2, rect.bottom - 2.5), Paint()..color = const Color(0xFF0284C7)..strokeWidth = 2.0);
     } else if (r.type == 'ots' || r.type == 'courtyard') {
       canvas.drawRect(rect, Paint()..color = const Color(0xFFF0F4F5));
     } else if (r.type == 'garden') {
@@ -550,7 +589,8 @@ class NakshaPainter extends CustomPainter {
       }
       canvas.drawLine(Offset(rect.center.dx, rect.bottom - 5), Offset(rect.center.dx, rect.top + 5), Paint()..color = ink..strokeWidth = 1.0);
     } else if (r.type == 'parking') {
-      // Detailed Top-Down Silver Sedan Car!
+      // HARD GUARD: ONLY draw sedan car on Ground Floor inside real car bays (>= 7' × 10.5')!
+      if (floorIdx != 0 || r.w < 7.0 || r.h < 10.5) return;
       final cw = min(rect.width * 0.56, 38.0), ch = min(rect.height * 0.72, 74.0);
       if (cw < 18 || ch < 28) return;
       final car = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(rect.center.dx, rect.center.dy + 4), width: cw, height: ch), Radius.circular(cw * 0.28));
@@ -560,6 +600,19 @@ class NakshaPainter extends CustomPainter {
       final roof = RRect.fromRectAndRadius(Rect.fromCenter(center: car.center, width: cw * 0.76, height: ch * 0.52), Radius.circular(cw * 0.16));
       canvas.drawRRect(roof, Paint()..color = tech ? const Color(0xFFE2E8F0) : const Color(0xFF475569));
       canvas.drawRRect(roof.deflate(3), Paint()..color = tech ? Colors.white : const Color(0xFFCBC7BD));
+    } else if (r.type == 'bike' && floorIdx == 0) {
+      // Sleek top-down two-wheeler / scooter vector (never a car!)
+      final bw = min(rect.width * 0.34, 14.0), bh = min(rect.height * 0.58, 34.0);
+      if (bw < 6 || bh < 14) return;
+      final cBike = Offset(rect.center.dx, rect.center.dy + 2);
+      final body = RRect.fromRectAndRadius(Rect.fromCenter(center: cBike, width: bw, height: bh), Radius.circular(bw * 0.45));
+      canvas.drawRRect(body, Paint()..color = tech ? const Color(0xFFE2E8F0) : const Color(0xFF475569));
+      canvas.drawRRect(body, stroke);
+      // Handlebar line
+      canvas.drawLine(Offset(cBike.dx - bw * 0.95, cBike.dy - bh * 0.28), Offset(cBike.dx + bw * 0.95, cBike.dy - bh * 0.28), Paint()..color = ink..strokeWidth = 1.6);
+      // Wheels
+      canvas.drawLine(Offset(cBike.dx, cBike.dy - bh * 0.46), Offset(cBike.dx, cBike.dy - bh * 0.30), Paint()..color = Colors.black87..strokeWidth = 2.6);
+      canvas.drawLine(Offset(cBike.dx, cBike.dy + bh * 0.30), Offset(cBike.dx, cBike.dy + bh * 0.46), Paint()..color = Colors.black87..strokeWidth = 2.6);
     }
   }
 
@@ -573,32 +626,33 @@ class NakshaPainter extends CustomPainter {
   }
 
   void _drawDoorSwing(Canvas canvas, RoomRect r, Rect rect, Color paper, Color wall, bool isMain) {
-    if (r.doorWall == 'none' || ['ots', 'garden', 'courtyard', 'parking'].contains(r.type)) return;
+    if (r.doorWall == 'none' || ['ots', 'garden', 'courtyard', 'parking', 'bike'].contains(r.type)) return;
     final d = min(15.0, min(rect.width, rect.height) * 0.30);
     if (d < 7) return;
     final leaf = isMain ? const Color(0xFF9A5B25) : wall;
     final pLeaf = Paint()..color = leaf..strokeWidth = isMain ? 2.2 : 1.4;
     final pArc = Paint()..color = leaf.withValues(alpha: 0.58)..style = PaintingStyle.stroke..strokeWidth = 0.9;
+    final flip = r.doorFlip;
     if (r.doorWall == 'bottom') {
-      final px = rect.left + min(rect.width * 0.25, 10.0);
-      canvas.drawLine(Offset(px, rect.bottom), Offset(px + d, rect.bottom), Paint()..color = paper..strokeWidth = 6.0);
+      final px = flip ? rect.right - min(rect.width * 0.25, 10.0) : rect.left + min(rect.width * 0.25, 10.0);
+      canvas.drawLine(Offset(px, rect.bottom), Offset(flip ? px - d : px + d, rect.bottom), Paint()..color = paper..strokeWidth = 6.0);
       canvas.drawLine(Offset(px, rect.bottom), Offset(px, rect.bottom - d), pLeaf);
-      canvas.drawArc(Rect.fromCircle(center: Offset(px, rect.bottom), radius: d), -pi / 2, pi / 2, false, pArc);
+      canvas.drawArc(Rect.fromCircle(center: Offset(px, rect.bottom), radius: d), flip ? -pi : -pi / 2, pi / 2, false, pArc);
     } else if (r.doorWall == 'top') {
-      final px = rect.left + min(rect.width * 0.25, 10.0);
-      canvas.drawLine(Offset(px, rect.top), Offset(px + d, rect.top), Paint()..color = paper..strokeWidth = 6.0);
+      final px = flip ? rect.right - min(rect.width * 0.25, 10.0) : rect.left + min(rect.width * 0.25, 10.0);
+      canvas.drawLine(Offset(px, rect.top), Offset(flip ? px - d : px + d, rect.top), Paint()..color = paper..strokeWidth = 6.0);
       canvas.drawLine(Offset(px, rect.top), Offset(px, rect.top + d), pLeaf);
-      canvas.drawArc(Rect.fromCircle(center: Offset(px, rect.top), radius: d), 0, pi / 2, false, pArc);
+      canvas.drawArc(Rect.fromCircle(center: Offset(px, rect.top), radius: d), flip ? pi / 2 : 0, pi / 2, false, pArc);
     } else if (r.doorWall == 'right') {
-      final py = rect.top + min(rect.height * 0.25, 10.0);
-      canvas.drawLine(Offset(rect.right, py), Offset(rect.right, py + d), Paint()..color = paper..strokeWidth = 6.0);
+      final py = flip ? rect.bottom - min(rect.height * 0.25, 10.0) : rect.top + min(rect.height * 0.25, 10.0);
+      canvas.drawLine(Offset(rect.right, py), Offset(rect.right, flip ? py - d : py + d), Paint()..color = paper..strokeWidth = 6.0);
       canvas.drawLine(Offset(rect.right, py), Offset(rect.right - d, py), pLeaf);
-      canvas.drawArc(Rect.fromCircle(center: Offset(rect.right, py), radius: d), pi / 2, pi / 2, false, pArc);
+      canvas.drawArc(Rect.fromCircle(center: Offset(rect.right, py), radius: d), flip ? pi : pi / 2, pi / 2, false, pArc);
     } else if (r.doorWall == 'left') {
-      final py = rect.top + min(rect.height * 0.25, 10.0);
-      canvas.drawLine(Offset(rect.left, py), Offset(rect.left, py + d), Paint()..color = paper..strokeWidth = 6.0);
+      final py = flip ? rect.bottom - min(rect.height * 0.25, 10.0) : rect.top + min(rect.height * 0.25, 10.0);
+      canvas.drawLine(Offset(rect.left, py), Offset(rect.left, flip ? py - d : py + d), Paint()..color = paper..strokeWidth = 6.0);
       canvas.drawLine(Offset(rect.left, py), Offset(rect.left + d, py), pLeaf);
-      canvas.drawArc(Rect.fromCircle(center: Offset(rect.left, py), radius: d), 0, pi / 2, false, pArc);
+      canvas.drawArc(Rect.fromCircle(center: Offset(rect.left, py), radius: d), flip ? -pi / 2 : 0, pi / 2, false, pArc);
     }
   }
 

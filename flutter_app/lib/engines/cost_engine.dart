@@ -40,9 +40,10 @@ CostEstimate computeCost(int builtUpArea, HouseBrief brief) {
   final solarCost = brief.extras['solar'] == true ? 245000.0 : 0.0;
   final addOns = liftCost + solarCost;
 
-  final cementBags = (area * 0.43 * (useAac ? 0.90 : 1.0) * (1 + (floors - 1) * 0.04)).round();
+  final plasterFactor = (brief.plasterSideIn / 0.75).clamp(0.4, 1.6);
+  final cementBags = (area * 0.43 * (useAac ? 0.90 : 1.0) * (1 + (floors - 1) * 0.04) * (0.88 + 0.12 * plasterFactor)).round();
   final steelKg = (area * 3.9 * (useAac ? 0.93 : 1.0) * (1 + (floors - 1) * 0.06)).round();
-  final sandCft = (area * 1.45 * (useAac ? 0.85 : 1.0)).round();
+  final sandCft = (area * 1.45 * (useAac ? 0.85 : 1.0) * (0.85 + 0.15 * plasterFactor)).round();
   final aggCft = (area * 1.35 * (1 + (floors - 1) * 0.03)).round();
   final brickCount = (area * 8.5).round();
   final aacCount = (area * 1.15).round();

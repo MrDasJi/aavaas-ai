@@ -134,8 +134,14 @@ class House3DPainter extends CustomPainter {
         'bedroom': Color(0xFFA5B4FC), 'guest': Color(0xFF7DD3FC), 'kitchen': Color(0xFFFCD34D),
         'dining': Color(0xFFFDBA74), 'bath': Color(0xFF67E8F9), 'wc': Color(0xFF38BDF8),
         'pooja': Color(0xFFFDE047), 'shop': Color(0xFFFB923C), 'stair': Color(0xFFCBD5E1),
-        'parking': Color(0xFF94A3B8), 'garden': Color(0xFF4ADE80), 'ots': Color(0xFFFEF08A),
+        'parking': Color(0xFF94A3B8), 'bike': Color(0xFFCBD5E1), 'balcony': Color(0xFFBAE6FD),
+        'garden': Color(0xFF4ADE80), 'ots': Color(0xFFFEF08A), 'study': Color(0xFFD8B4FE),
+        'utility': Color(0xFFA5F3FC), 'store': Color(0xFFD6D3D1), 'lift': Color(0xFF64748B),
       };
+
+      final gfRooms = plan.floors.first.rooms;
+      final gfHasShop = gfRooms.any((r) => r.type == 'shop');
+      final gfHasCarPark = gfRooms.any((r) => r.type == 'parking' && r.w >= 7.0 && r.h >= 10.5);
 
       for (var fi = 0; fi < floors; fi++) {
         final fl = plan.floors[fi];
@@ -152,21 +158,25 @@ class House3DPainter extends CustomPainter {
             box(cx0 - 0.4, cy0 - 0.4, zWall, cx0 + 0.4, cy0 + 0.4, zWall + floorH, const Color(0xFF64748B), const Color(0xFF1E293B));
           }
         } else if (!isDollhouse) {
-          // Clean cohesive exterior envelope box per floor (fixes roof-slicing glitches!)
+          // Clean cohesive exterior envelope box per floor
           final extColor = isDark ? const Color(0xFF39464D) : st.wall;
           box(bx0, by0, zWall, bx1, by1, zWall + floorH - 0.6, extColor, const Color(0xFF7B8B94), 0.9);
 
-          // Front facade features: door / shop shutter / glass windows / balcony rail
-          if (fi == 0 && plan.brief.extras['shop'] == true) {
-            final sw = min(fl.bw * 0.55, plan.brief.shopWidthFt);
-            quad([[bx0 + 0.6, by1 + 0.08, zWall + 0.2], [bx0 + sw, by1 + 0.08, zWall + 0.2], [bx0 + sw, by1 + 0.08, zWall + 7.4], [bx0 + 0.6, by1 + 0.08, zWall + 7.4]], const Color(0xFFEA580C), const Color(0xFF7C2D12), 1.0);
-          } else if (fi == 0 && plan.brief.extras['parking'] == true) {
-            quad([[bx0 + 1.0, by1 + 0.08, zWall + 0.2], [bx0 + fl.bw * 0.44, by1 + 0.08, zWall + 0.2], [bx0 + fl.bw * 0.44, by1 + 0.08, zWall + 7.2], [bx0 + 1.0, by1 + 0.08, zWall + 7.2]], const Color(0xFF334155), const Color(0xFF0F172A), 1.0);
+          // Front facade features strictly on Ground Floor (fi == 0)!
+          if (fi == 0 && gfHasShop) {
+            final sr = gfRooms.firstWhere((r) => r.type == 'shop');
+            final sx0 = sr.x - hw, sx1 = min(bx1 - 0.4, sx0 + sr.w);
+            quad([[sx0, by1 + 0.08, zWall + 0.2], [sx1, by1 + 0.08, zWall + 0.2], [sx1, by1 + 0.08, zWall + 7.4], [sx0, by1 + 0.08, zWall + 7.4]], const Color(0xFFEA580C), const Color(0xFF7C2D12), 1.0);
+          }
+          if (fi == 0 && gfHasCarPark) {
+            final pr = gfRooms.firstWhere((r) => r.type == 'parking');
+            final px0 = pr.x - hw, px1 = min(bx1 - 0.4, px0 + pr.w);
+            quad([[px0, by1 + 0.08, zWall + 0.2], [px1, by1 + 0.08, zWall + 0.2], [px1, by1 + 0.08, zWall + 7.2], [px0, by1 + 0.08, zWall + 7.2]], const Color(0xFF334155), const Color(0xFF0F172A), 1.0);
           }
           // Main Teak Entrance Door
           quad([[bx1 - 4.4, by1 + 0.08, zWall + 0.1], [bx1 - 1.2, by1 + 0.08, zWall + 0.1], [bx1 - 1.2, by1 + 0.08, zWall + 7.2], [bx1 - 4.4, by1 + 0.08, zWall + 7.2]], const Color(0xFF7C4A21), const Color(0xFF451A03), 1.0);
 
-          // Glazed windows on front & right sides
+          // Glazed windows on front
           final wCount = fl.bw >= 18 ? 2 : 1;
           for (var w = 0; w < wCount; w++) {
             final wx0 = bx0 + 2.0 + w * ((fl.bw - 6.0) / max(1, wCount));
@@ -177,18 +187,21 @@ class House3DPainter extends CustomPainter {
               quad([[g0, by1 + 0.09, zWall + 3.0], [g1, by1 + 0.09, zWall + 3.0], [g1, by1 + 0.09, zWall + 7.4], [g0, by1 + 0.09, zWall + 7.4]], const Color(0xCC38BDF8), const Color(0xFF0F172A), 1.1);
             }
           }
-          if (fi > 0 && plan.brief.extras['balcony'] == true) {
+          if (fi > 0 && (plan.brief.extras['balcony'] == true || fl.rooms.any((r) => r.type == 'balcony'))) {
             box(bx0 - 0.3, by1, zWall, bx1 + 0.3, by1 + 2.6, zWall + 0.5, st.parapet, const Color(0xFF1E293B));
             quad([[bx0, by1 + 2.55, zWall + 0.5], [bx1, by1 + 2.55, zWall + 0.5], [bx1, by1 + 2.55, zWall + 3.2], [bx0, by1 + 2.55, zWall + 3.2]], const Color(0x667DD3FC), st.trim, 1.3);
           }
         } else {
-          // Dollhouse color-coded room walls (open roof!)
+          // Dollhouse color-coded room walls (open roof — strictly strips parking/shop if upper floor!)
           for (final r in fl.rooms) {
+            final effType = (fi > 0 && (r.type == 'parking' || r.type == 'bike'))
+                ? 'balcony'
+                : ((fi > 0 && r.type == 'shop') ? 'bedroom' : r.type);
             final rx0 = r.x - hw, ry0 = r.y - hl, rx1 = rx0 + r.w, ry1 = ry0 + r.h;
-            if (r.type == 'ots' || r.type == 'garden' || r.type == 'courtyard') {
-              quad([[rx0, ry0, zWall + 0.1], [rx1, ry0, zWall + 0.1], [rx1, ry1, zWall + 0.1], [rx0, ry1, zWall + 0.1]], roomCols[r.type]!, const Color(0xFF65A30D));
+            if (effType == 'ots' || effType == 'garden' || effType == 'courtyard' || effType == 'balcony') {
+              quad([[rx0, ry0, zWall + 0.1], [rx1, ry0, zWall + 0.1], [rx1, ry1, zWall + 0.1], [rx0, ry1, zWall + 0.1]], roomCols[effType] ?? const Color(0xFFBAE6FD), const Color(0xFF475569));
             } else {
-              box(rx0 + 0.15, ry0 + 0.15, zWall, rx1 - 0.15, ry1 - 0.15, zWall + 4.4, roomCols[r.type] ?? const Color(0xFFCBD5E1), const Color(0xFF334155), 0.7);
+              box(rx0 + 0.15, ry0 + 0.15, zWall, rx1 - 0.15, ry1 - 0.15, zWall + 4.4, roomCols[effType] ?? const Color(0xFFCBD5E1), const Color(0xFF334155), 0.7);
             }
           }
         }
@@ -224,12 +237,13 @@ class House3DPainter extends CustomPainter {
     }
 
     // Crisp Legend Banner
+    final finW = plan.brief.finishedOuterWallIn.toStringAsFixed(1);
     final banner = isUnder
-        ? 'UNDER HOUSE X-RAY · Footing -${sub.footingDepthFt.toStringAsFixed(1)}ft · Sump ${sub.sumpCapacityL}L (Blue) · Septic (Amber)'
+        ? 'UNDER HOUSE X-RAY · Footing -${sub.footingDepthFt.toStringAsFixed(1)}ft · Sump ${sub.sumpCapacityL}L · Wall $finW" fin.'
         : isDollhouse
-            ? 'DOLLHOUSE VIEW · Drag to orbit · Tap colors to compare rooms'
+            ? 'DOLLHOUSE VIEW · Ground-only Parking/Shop · Drag to orbit'
             : isFrame
-                ? 'RCC FRAME · ${sub.columnSizeStr} Columns · ${sub.slabThicknessIn}" Slab'
+                ? 'RCC FRAME · ${sub.columnSizeStr} Cols · ${sub.slabThicknessIn}" Slab · $finW" wall w/ plaster'
                 : '3D EXTERIOR · ${floors == 1 ? "G" : "G+${floors - 1}"} · Drag to orbit';
     final tp = TextPainter(
       text: TextSpan(text: banner, style: TextStyle(fontSize: 9.8, fontWeight: FontWeight.w700, color: isDark ? Colors.white70 : const Color(0xFF1E293B))),

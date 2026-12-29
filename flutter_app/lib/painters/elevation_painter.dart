@@ -55,22 +55,37 @@ class ElevationPainter extends CustomPainter {
       canvas.drawRect(Rect.fromLTWH(houseX - 4, fy, houseW + 8, 6), Paint()..color = st.parapet);
 
       if (f == 0) {
-        if (plan.brief.extras['shop'] == true) {
+        final gfRooms = plan.floors.first.rooms;
+        final hasGfShop = gfRooms.any((r) => r.type == 'shop');
+        final hasGfCar = gfRooms.any((r) => r.type == 'parking' && r.w >= 7.0 && r.h >= 10.5);
+        if (hasGfShop && hasGfCar) {
+          final pw = houseW * 0.38;
+          canvas.drawRect(Rect.fromLTWH(houseX + 8, fy + 16, pw, floorH - 16), Paint()..color = const Color(0xFF1F2937));
+          final sw = houseW * 0.38;
+          final sx = houseX + houseW - sw - 8;
+          canvas.drawRect(Rect.fromLTWH(sx, fy + 16, sw, floorH - 16), Paint()..color = const Color(0xFF334155));
+          for (var s = 1; s < 7; s++) {
+            final sy = fy + 16 + (floorH - 16) * s / 7;
+            canvas.drawLine(Offset(sx, sy), Offset(sx + sw, sy), Paint()..color = const Color(0xFF94A3B8)..strokeWidth = 1);
+          }
+          canvas.drawRect(Rect.fromLTWH(sx - 2, fy + 6, sw + 4, 10), Paint()..color = const Color(0xFFEA580C));
+        } else if (hasGfShop) {
           final sw = houseW * 0.52;
           canvas.drawRect(Rect.fromLTWH(houseX + 10, fy + 16, sw, floorH - 16), Paint()..color = const Color(0xFF334155));
           for (var s = 1; s < 7; s++) {
             final sy = fy + 16 + (floorH - 16) * s / 7;
             canvas.drawLine(Offset(houseX + 10, sy), Offset(houseX + 10 + sw, sy), Paint()..color = const Color(0xFF94A3B8)..strokeWidth = 1);
           }
-          // Shop signboard
           canvas.drawRect(Rect.fromLTWH(houseX + 8, fy + 6, sw + 4, 10), Paint()..color = const Color(0xFFEA580C));
-        } else if (plan.brief.extras['parking'] == true) {
-          final pw = houseW * 0.36;
+        } else if (hasGfCar) {
+          final pw = houseW * 0.38;
           canvas.drawRect(Rect.fromLTWH(houseX + 14, fy + 16, pw, floorH - 16), Paint()..color = const Color(0xFF1F2937));
         }
-        final dx = houseX + houseW * 0.64;
-        canvas.drawRect(Rect.fromLTWH(dx, fy + 15, 24, floorH - 15), Paint()..color = const Color(0xFF7C4A21));
-        canvas.drawRect(Rect.fromLTWH(dx + 30, fy + 18, max(16, houseX + houseW - dx - 40), floorH * 0.42), glassPaint);
+        if (!(hasGfShop && hasGfCar)) {
+          final dx = houseX + houseW * 0.64;
+          canvas.drawRect(Rect.fromLTWH(dx, fy + 15, 24, floorH - 15), Paint()..color = const Color(0xFF7C4A21));
+          canvas.drawRect(Rect.fromLTWH(dx + 30, fy + 18, max(16, houseX + houseW - dx - 40), floorH * 0.42), glassPaint);
+        }
       } else {
         final cnt = houseW > 200 ? 3 : 2;
         for (var i = 0; i < cnt; i++) {

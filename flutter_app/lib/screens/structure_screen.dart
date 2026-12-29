@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../engines/cost_engine.dart';
 import '../engines/engineering_engine.dart';
+import '../engines/wall_math.dart';
 import '../models/house_models.dart';
 import '../painters/house_3d_painter.dart';
 import '../theme/app_themes.dart';
@@ -46,10 +47,56 @@ class _StructureScreenState extends State<StructureScreen> {
     final power = computePowerPlan(widget.plan);
     final rain = computeRainwater(widget.plan);
     final b = widget.plan.brief;
+    final gfRooms = widget.plan.floors.first.rooms;
+    final vParts = (b.width >= 15 || gfRooms.any((r) => r.type == 'shop')) ? 1 : 0;
+    final wd = computeExactWallDeduction(
+      plotWidthFt: b.width,
+      plotLengthFt: b.length,
+      outerWallIn: b.outerWallIn,
+      innerWallIn: b.innerWallIn,
+      plasterPerSideIn: b.plasterSideIn,
+      verticalPartitions: vParts,
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
+        // 0. Exact Wall + Plaster Deduction Breakdown Card!
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Exact Wall + Plaster Deduction', style: TextStyle(fontSize: 15.2, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(99)),
+                      child: Text('${wd.efficiencyPct}% Carpet', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: c.accent)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(wd.summaryLine, style: TextStyle(fontSize: 11.4, fontWeight: FontWeight.w600, color: c.accent)),
+                const SizedBox(height: 10),
+                _kv(c, 'Gross Plot Width × Length', '${b.width.toStringAsFixed(0)} ft (${wd.totalPlotWidthIn.toInt()}") × ${b.length.toStringAsFixed(0)} ft (${wd.totalPlotLengthIn.toInt()}")'),
+                _kv(c, 'Outer Wall (Brick + Plaster)', '${b.outerWallIn}" + ${(b.plasterSideIn * 2).toStringAsFixed(1)}" = ${wd.outerFinishedIn.toStringAsFixed(1)}" fin.'),
+                _kv(c, 'Inner Wall (Brick + Plaster)', '${b.innerWallIn}" + ${(b.plasterSideIn * 2).toStringAsFixed(1)}" = ${wd.innerFinishedIn.toStringAsFixed(1)}" fin.'),
+                _kv(c, 'Walls Across Width / Length', '${wd.wallCountX} walls X · ${wd.wallCountY} walls Y'),
+                _kv(c, 'Total Width Wall Deduction', '−${wd.totalWallWidthIn.toStringAsFixed(1)}" (${fmtInchesToFtIn(wd.totalWallWidthIn)})', highlight: true),
+                _kv(c, 'Clear Usable Carpet Width', '${wd.netClearWidthIn.toStringAsFixed(1)}" (${fmtInchesToFtIn(wd.netClearWidthIn)})', highlight: true),
+                _kv(c, 'Clear Usable Carpet Length', '${wd.netClearLengthIn.toStringAsFixed(1)}" (${fmtInchesToFtIn(wd.netClearLengthIn)})'),
+                _kv(c, 'Gross Plot vs Net Carpet Area', '${wd.grossPlotSqFt.round()} sf vs ${wd.netCarpetSqFt.round()} sf'),
+                _kv(c, 'Area Occupied by Walls', '${wd.wallFootprintSqFt.round()} sq ft (${100 - wd.efficiencyPct}%)'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
         // 1. Explore Under the House (Interactive 3D Foundation X-Ray!)
         Card(
           clipBehavior: Clip.antiAlias,
@@ -124,19 +171,19 @@ class _StructureScreenState extends State<StructureScreen> {
               children: [
                 Text('Bricks & Wall Dimension Report', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
                 const SizedBox(height: 2),
-                Text('Unit: ${b.brickLenMm.toInt()}×${b.brickWidMm.toInt()}×${b.brickHgtMm.toInt()} mm · Mortar ${b.mortarRatio} · Wall ${b.outerWallIn}" / ${b.innerWallIn}"',
+                Text('Unit: ${b.brickLenMm.toInt()}×${b.brickWidMm.toInt()}×${b.brickHgtMm.toInt()} mm · Mortar ${b.mortarRatio} · Wall ${b.outerWallIn}"+${(b.plasterSideIn * 2).toStringAsFixed(1)}" pl.',
                     style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
                 const SizedBox(height: 10),
-                _kv(c, 'Outer Wall Length', '${wall.outerWallLenFt.toStringAsFixed(1)} rft (${b.outerWallIn}" thick)'),
-                _kv(c, 'Inner Partition Length', '${wall.innerWallLenFt.toStringAsFixed(1)} rft (${b.innerWallIn}" thick)'),
+                _kv(c, 'Outer Wall Length', '${wall.outerWallLenFt.toStringAsFixed(1)} rft (${wd.outerFinishedIn.toStringAsFixed(1)}" fin.)'),
+                _kv(c, 'Inner Partition Length', '${wall.innerWallLenFt.toStringAsFixed(1)} rft (${wd.innerFinishedIn.toStringAsFixed(1)}" fin.)'),
                 _kv(c, 'Gross / Net Wall Area', '${wall.grossWallAreaSqFt.round()} / ${wall.netWallAreaSqFt.round()} sq ft'),
                 _kv(c, 'Total Masonry Volume', '${wall.masonryVolCft.toStringAsFixed(0)} cft'),
                 _kv(c, 'Bricks / Blocks (incl. 6%)', '${wall.totalBricks} nos (+${wall.wastageCount} wastage)', highlight: true),
                 _kv(c, 'Brick Courses per Floor', '${wall.coursesCount} courses (${b.ceilingHeightFt.toInt()} ft)'),
-                _kv(c, 'Mortar Cement / Sand', '${wall.cementBagsMortar} bags · ${wall.sandCftMortar} cft'),
-                _kv(c, 'Plaster Area (both sides)', '${wall.plasterAreaSqFt} sq ft'),
+                _kv(c, 'Mortar + Plaster Cement/Sand', '${wall.cementBagsMortar} bags · ${wall.sandCftMortar} cft'),
+                _kv(c, 'Plaster Area (${b.plasterSideIn}"/side)', '${wall.plasterAreaSqFt} sq ft'),
                 _kv(c, 'Wall Putty & Paint', '${wall.puttyKg} kg · ${wall.paintLitres} L'),
-                _kv(c, 'Est. Wall Masonry Cost', formatInr(wall.estimatedWallCost), highlight: true),
+                _kv(c, 'Est. Wall + Plaster Cost', formatInr(wall.estimatedWallCost), highlight: true),
               ],
             ),
           ),

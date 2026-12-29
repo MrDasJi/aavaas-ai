@@ -14,8 +14,9 @@ class HouseBrief {
     this.washroomMode = 'separate', // 'combined' | 'separate' | 'both'
     this.kitchenStyle = 'lshape',   // 'standard' | 'open' | 'lshape' | 'parallel'
     this.drawingHallMode = 'combined', // 'combined' | 'separate'
-    this.outerWallIn = 9.0,         // 9.0" | 8.0" | 4.5"
+    this.outerWallIn = 4.5,         // 4.5" (6" w/ plaster) | 9.0" (10.5" w/ plaster) | 8.0"
     this.innerWallIn = 4.5,         // 4.5" | 4.0" | 6.0"
+    this.plasterSideIn = 0.75,      // 0" | 0.5" (1" total) | 0.75" (1.5" total) | 1.0" (2" total)
     this.brickPreset = 'red_std',   // 'red_std' | 'red_mod' | 'fly_ash' | 'aac_150' | 'aac_100'
     this.brickLenMm = 230,
     this.brickWidMm = 115,
@@ -27,30 +28,39 @@ class HouseBrief {
     this.ceilingHeightFt = 10.0,
     this.footingDepthFt = 5.0,
     this.shopWidthFt = 9.0,
-    this.shopDepthFt = 10.0,
+    this.shopDepthFt = 9.5,
     this.stairSide = 'left',        // 'left' | 'right'
     this.mainEntrancePos = 'center', // 'left' | 'center' | 'right'
     this.unit = 'ft',               // 'ft' | 'm' | 'gaj'
+    this.roadWidthFt = 20.0,
+    this.northDeg = 0.0,
+    this.customName = '',
     this.catalogId,
     Map<String, bool>? extras,
   }) : extras = extras ??
             {
               'parking': true,
-              'bikeParking': true,
+              'bikeParking': false,
               'pooja': true,
               'garden': false,
               'courtyard': false,
               'ots': true,
               'balcony': true,
               'study': false,
-              'shop': false,
+              'shop': true,
               'drawing': false,
               'store': false,
-              'utility': false,
+              'utility': true,
               'lift': false,
               'solar': false,
               'rainwater': true,
               'terraceGarden': false,
+              'wardrobe': true,
+              'tvUnit': true,
+              'falseCeiling': false,
+              'evCharger': false,
+              'cctv': false,
+              'overheadTank': true,
             };
 
   double width;
@@ -69,6 +79,11 @@ class HouseBrief {
   String drawingHallMode;
   double outerWallIn;
   double innerWallIn;
+  double plasterSideIn;
+  double get finishedOuterWallIn => outerWallIn + plasterSideIn * 2.0;
+  double get finishedInnerWallIn => innerWallIn + plasterSideIn * 2.0;
+  double get finishedOuterWallFt => finishedOuterWallIn / 12.0;
+  double get finishedInnerWallFt => finishedInnerWallIn / 12.0;
   String brickPreset;
   double brickLenMm;
   double brickWidMm;
@@ -84,6 +99,9 @@ class HouseBrief {
   String stairSide;
   String mainEntrancePos;
   String unit;
+  double roadWidthFt;
+  double northDeg;
+  String customName;
   String? catalogId;
   Map<String, bool> extras;
 
@@ -104,6 +122,7 @@ class HouseBrief {
         drawingHallMode: drawingHallMode,
         outerWallIn: outerWallIn,
         innerWallIn: innerWallIn,
+        plasterSideIn: plasterSideIn,
         brickPreset: brickPreset,
         brickLenMm: brickLenMm,
         brickWidMm: brickWidMm,
@@ -119,6 +138,9 @@ class HouseBrief {
         stairSide: stairSide,
         mainEntrancePos: mainEntrancePos,
         unit: unit,
+        roadWidthFt: roadWidthFt,
+        northDeg: northDeg,
+        customName: customName,
         catalogId: catalogId,
         extras: Map<String, bool>.from(extras),
       );
@@ -140,6 +162,7 @@ class HouseBrief {
         'drawingHallMode': drawingHallMode,
         'outerWallIn': outerWallIn,
         'innerWallIn': innerWallIn,
+        'plasterSideIn': plasterSideIn,
         'brickPreset': brickPreset,
         'brickLenMm': brickLenMm,
         'brickWidMm': brickWidMm,
@@ -155,6 +178,9 @@ class HouseBrief {
         'stairSide': stairSide,
         'mainEntrancePos': mainEntrancePos,
         'unit': unit,
+        'roadWidthFt': roadWidthFt,
+        'northDeg': northDeg,
+        'customName': customName,
         'catalogId': catalogId,
         'extras': extras,
       };
@@ -174,8 +200,9 @@ class HouseBrief {
         washroomMode: j['washroomMode'] as String? ?? 'separate',
         kitchenStyle: j['kitchenStyle'] as String? ?? 'lshape',
         drawingHallMode: j['drawingHallMode'] as String? ?? 'combined',
-        outerWallIn: (j['outerWallIn'] as num?)?.toDouble() ?? 9.0,
+        outerWallIn: (j['outerWallIn'] as num?)?.toDouble() ?? 4.5,
         innerWallIn: (j['innerWallIn'] as num?)?.toDouble() ?? 4.5,
+        plasterSideIn: (j['plasterSideIn'] as num?)?.toDouble() ?? 0.75,
         brickPreset: j['brickPreset'] as String? ?? 'red_std',
         brickLenMm: (j['brickLenMm'] as num?)?.toDouble() ?? 230,
         brickWidMm: (j['brickWidMm'] as num?)?.toDouble() ?? 115,
@@ -187,10 +214,13 @@ class HouseBrief {
         ceilingHeightFt: (j['ceilingHeightFt'] as num?)?.toDouble() ?? 10.0,
         footingDepthFt: (j['footingDepthFt'] as num?)?.toDouble() ?? 5.0,
         shopWidthFt: (j['shopWidthFt'] as num?)?.toDouble() ?? 9.0,
-        shopDepthFt: (j['shopDepthFt'] as num?)?.toDouble() ?? 10.0,
+        shopDepthFt: (j['shopDepthFt'] as num?)?.toDouble() ?? 9.5,
         stairSide: j['stairSide'] as String? ?? 'left',
         mainEntrancePos: j['mainEntrancePos'] as String? ?? 'center',
         unit: j['unit'] as String? ?? 'ft',
+        roadWidthFt: (j['roadWidthFt'] as num?)?.toDouble() ?? 20.0,
+        northDeg: (j['northDeg'] as num?)?.toDouble() ?? 0.0,
+        customName: j['customName'] as String? ?? '',
         catalogId: j['catalogId'] as String?,
         extras: (j['extras'] as Map?)?.map((k, v) => MapEntry(k.toString(), v == true)),
       );
@@ -232,25 +262,42 @@ class RoomRect {
     required this.doorWall,
     required this.winWalls,
     this.isMainEntrance = false,
+    this.doorFlip = false,
     this.labelOverride,
   });
 
   final String id;
-  final String type;
-  final double x;
-  final double y;
+  String type;
+  double x;
+  double y;
   double w;
   double h;
   final int floor;
-  final String doorWall;
-  final List<String> winWalls;
-  final bool isMainEntrance;
-  final String? labelOverride;
+  String doorWall;
+  List<String> winWalls;
+  bool isMainEntrance;
+  bool doorFlip;
+  String? labelOverride;
 
   int get area => (w * h).round();
   RoomVastu? vastu;
   bool nbcOk = true;
   String nbcLabel = 'OK';
+
+  RoomRect copy() => RoomRect(
+        id: id,
+        type: type,
+        x: x,
+        y: y,
+        w: w,
+        h: h,
+        floor: floor,
+        doorWall: doorWall,
+        winWalls: List<String>.from(winWalls),
+        isMainEntrance: isMainEntrance,
+        doorFlip: doorFlip,
+        labelOverride: labelOverride,
+      );
 }
 
 class GridColumn {

@@ -67,10 +67,18 @@ WallBrickReport computeWallBrickReport(HousePlan plan) {
   final bPerSf9 = (0.75 / unitVolCft);
   final bPerSf4 = (0.375 / unitVolCft);
 
-  final unitPrice = isAac ? city.aacBlock : (b.brickPreset == 'fly_ash' ? city.brick * 0.88 : city.brick);
-  final wallCost = totalBricks * unitPrice + cementBags * city.cementBag + sandCft * city.sandCft;
-
   final plasterArea = (netArea * 2).round();
+  // Plaster volume scales directly with user's plasterSideIn (default 0.75"/side = ~18mm)!
+  final plasterThickFt = (b.plasterSideIn / 12.0).clamp(0.0, 0.15);
+  final plasterDryCft = plasterArea * plasterThickFt * 1.33;
+  final plasterCementBags = (plasterDryCft / 5.0 / 1.226).ceil();
+  final plasterSandCft = (plasterDryCft * 4.0 / 5.0).round();
+  final totalCementBags = cementBags + plasterCementBags;
+  final totalSandCft = sandCft + plasterSandCft;
+
+  final unitPrice = isAac ? city.aacBlock : (b.brickPreset == 'fly_ash' ? city.brick * 0.88 : city.brick);
+  final wallCost = totalBricks * unitPrice + totalCementBags * city.cementBag + totalSandCft * city.sandCft;
+
   final puttyKg = (plasterArea / 12).round();
   final paintL = (plasterArea / 95).round();
 
@@ -83,8 +91,8 @@ WallBrickReport computeWallBrickReport(HousePlan plan) {
     brickCount: rawBricks,
     wastageCount: wastage,
     totalBricks: totalBricks,
-    cementBagsMortar: cementBags,
-    sandCftMortar: sandCft,
+    cementBagsMortar: totalCementBags,
+    sandCftMortar: totalSandCft,
     coursesCount: courses,
     bricksPerSqFt9In: bPerSf9,
     bricksPerSqFt4In: bPerSf4,

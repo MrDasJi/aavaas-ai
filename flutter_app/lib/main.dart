@@ -6,6 +6,7 @@ import 'engines/native_bridge.dart';
 import 'i18n/translations.dart';
 import 'models/house_models.dart';
 import 'screens/brief_screen.dart';
+import 'screens/builder_screen.dart';
 import 'screens/catalog_screen.dart';
 import 'screens/cost_screen.dart';
 import 'screens/sketch_screen.dart';
@@ -39,7 +40,7 @@ class _AavaasAiAppState extends State<AavaasAiApp> {
       isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
     );
     return MaterialApp(
-      title: 'Aavaas AI v2 · ARD Corp',
+      title: 'Aavaas AI v4 · ARD Corp',
       debugShowCheckedModeBanner: false,
       theme: buildAavaasTheme(_palette, _brightness),
       themeAnimationDuration: const Duration(milliseconds: 340),
@@ -178,15 +179,42 @@ class _HomeShellState extends State<HomeShell> {
   void _sharePlan() {
     final p = _activePlan;
     final est = computeCost(p.totalBuiltUp, p.brief);
-    final txt = 'Aavaas AI v2.0 — Home Plan Summary\n'
-        'Plot: ${p.brief.width.toInt()}×${p.brief.length.toInt()} ft (${p.plotArea} sq ft)\n'
+    final txt = 'Aavaas AI v4.0 — Home Plan Summary\n'
+        '${p.brief.customName.isNotEmpty ? "Project: ${p.brief.customName}\n" : ""}'
+        'Plot: ${p.brief.width.toInt()}×${p.brief.length.toInt()} ft (${p.plotArea} sq ft) · Road: ${p.brief.roadWidthFt.toInt()} ft\n'
         'Config: ${p.brief.bhk}BHK · ${p.brief.floors == 1 ? "Ground" : "G+${p.brief.floors - 1}"} · ${p.brief.facing} Facing\n'
-        'Washroom: ${p.brief.washroomMode} | Shop: ${p.brief.extras["shop"] == true ? "Yes" : "No"} | OTS: ${p.brief.extras["ots"] == true ? "Yes" : "No"}\n'
-        'Wall: ${p.brief.outerWallIn}" / ${p.brief.innerWallIn}" · Brick ${p.brief.brickLenMm.toInt()}×${p.brief.brickWidMm.toInt()}×${p.brief.brickHgtMm.toInt()}mm\n'
+        'Washroom: ${p.brief.washroomMode} | Shop: ${p.brief.extras["shop"] == true ? "Yes (GF only)" : "No"} | OTS: ${p.brief.extras["ots"] == true ? "Yes" : "No"}\n'
+        'Wall: ${p.brief.outerWallIn}"+${(p.brief.plasterSideIn * 2).toStringAsFixed(1)}" plaster = ${p.brief.finishedOuterWallIn.toStringAsFixed(1)}" fin. · Brick ${p.brief.brickLenMm.toInt()}×${p.brief.brickWidMm.toInt()}×${p.brief.brickHgtMm.toInt()}mm\n'
         'City: ${est.cityName} | Built-up: ${p.totalBuiltUp} sf | Vastu: ${p.vastuScore}/100\n'
         'Est. Budget (2026): ${formatInr(est.bandLow)} – ${formatInr(est.bandHigh)}\n\n'
-        'Developed by ARD Corp · Aavaas AI v2.0 PRO';
+        'Developed by ARD Corp · Aavaas AI v4.0 PRO';
     NativeBridge.shareText(txt);
+  }
+
+  void _openCatalogPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(title: const Text('100 Middle-Class Plans')),
+          body: CatalogScreen(
+            lang: widget.lang,
+            isDark: widget.brightness == Brightness.dark,
+            onSelectTemplate: (tpl) {
+              setState(() {
+                _brief = tpl.briefBuilder();
+                _variants = generateAllVariants(_brief);
+                _activeVariantIdx = _variants.indexWhere((v) => v.id == tpl.variantId).clamp(0, 2);
+                _tab = 2;
+              });
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Loaded ${tpl.code}: ${tpl.name}'), behavior: SnackBarBehavior.floating),
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   void _openVastuPage() {
@@ -368,20 +396,26 @@ class _HomeShellState extends State<HomeShell> {
         lang: widget.lang,
         onChanged: _refreshPlans,
         onGenerate: _runSynthesis,
-        onOpenCatalog: () => setState(() => _tab = 1),
+        onOpenCatalog: _openCatalogPage,
       ),
-      CatalogScreen(
+      BuilderScreen(
+        key: ValueKey('builder_${_brief.width}_${_brief.length}_${_brief.floors}_${_brief.outerWallIn}_${_brief.plasterSideIn}'),
+        brief: _brief,
+        initialPlan: _activePlan,
         lang: widget.lang,
         isDark: isDark,
-        onSelectTemplate: (tpl) {
+        onConvertToStudio: (customFloors) {
           setState(() {
-            _brief = tpl.briefBuilder();
-            _variants = generateAllVariants(_brief);
-            _activeVariantIdx = _variants.indexWhere((v) => v.id == tpl.variantId).clamp(0, 2);
+            _brief.floors = customFloors.length;
+            _variants = buildVariantsFromCustom(_brief, customFloors);
+            _activeVariantIdx = 0;
             _tab = 2;
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Loaded ${tpl.code}: ${tpl.name}'), behavior: SnackBarBehavior.floating),
+            const SnackBar(
+              content: Text('Converted to 2D Material, CAD, 3D & AI alternates!'),
+              behavior: SnackBarBehavior.floating,
+            ),
           );
         },
       ),
@@ -394,6 +428,7 @@ class _HomeShellState extends State<HomeShell> {
         isDark: isDark,
         onSave: _saveCurrentPlan,
         onShare: _sharePlan,
+        onEditInCreator: () => setState(() => _tab = 1),
       ),
       StructureScreen(plan: _activePlan, isDark: isDark),
       CostScreen(
@@ -420,19 +455,39 @@ class _HomeShellState extends State<HomeShell> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Aavaas AI v3', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                      Text('ARD Corp · ${_brief.width.toInt()}×${_brief.length.toInt()} ${_brief.facing}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.8, color: c.textMuted)),
+                      Text('Aavaas AI v4', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                      Text(
+                        'ARD Corp · ${_brief.width.toInt()}×${_brief.length.toInt()} ${_brief.facing} · ${_brief.finishedOuterWallIn.toStringAsFixed(1)}"W',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 9.6, color: c.textMuted),
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
             actions: [
+              IconButton(tooltip: '100 Plans Catalog', icon: Icon(Icons.auto_stories_outlined, size: 20, color: c.textSecondary), onPressed: _openCatalogPage),
               IconButton(tooltip: 'Scan Paper Sketch / JPG', icon: Icon(Icons.document_scanner_outlined, size: 20, color: c.accent), onPressed: _openSketchPage),
-              IconButton(tooltip: 'Vastu & AI', icon: Icon(Icons.explore_outlined, size: 20, color: c.textSecondary), onPressed: _openVastuPage),
-              IconButton(tooltip: 'Saved Plans', icon: Icon(Icons.bookmarks_outlined, size: 20, color: c.textSecondary), onPressed: _openVaultPage),
-              IconButton(tooltip: 'Language', icon: Icon(Icons.translate_rounded, size: 20, color: c.textSecondary), onPressed: _openLangSheet),
               IconButton(tooltip: 'Theme', icon: Icon(Icons.palette_outlined, size: 20, color: c.textSecondary), onPressed: _openThemeSheet),
+              PopupMenuButton<String>(
+                tooltip: 'More tools',
+                icon: Icon(Icons.more_vert_rounded, size: 21, color: c.textSecondary),
+                color: c.surface,
+                onSelected: (v) {
+                  if (v == 'vastu') _openVastuPage();
+                  if (v == 'vault') _openVaultPage();
+                  if (v == 'lang') _openLangSheet();
+                  if (v == 'catalog') _openCatalogPage();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'vastu', child: Row(children: [Icon(Icons.explore_outlined, size: 18, color: c.accent), const SizedBox(width: 10), const Text('Vastu & AI Advisor')])),
+                  PopupMenuItem(value: 'vault', child: Row(children: [Icon(Icons.bookmarks_outlined, size: 18, color: c.textSecondary), const SizedBox(width: 10), Text('Saved Plans (${_vault.length})')])),
+                  PopupMenuItem(value: 'lang', child: Row(children: [Icon(Icons.translate_rounded, size: 18, color: c.textSecondary), const SizedBox(width: 10), const Text('Language')])),
+                  PopupMenuItem(value: 'catalog', child: Row(children: [Icon(Icons.auto_stories_outlined, size: 18, color: c.textSecondary), const SizedBox(width: 10), const Text('100 Middle-Class Plans')])),
+                ],
+              ),
             ],
           ),
           body: AnimatedSwitcher(
@@ -446,7 +501,7 @@ class _HomeShellState extends State<HomeShell> {
               onDestinationSelected: (i) => setState(() => _tab = i),
               destinations: const [
                 NavigationDestination(icon: Icon(Icons.edit_note_rounded), label: 'Brief'),
-                NavigationDestination(icon: Icon(Icons.auto_stories_outlined), label: '100 Plans'),
+                NavigationDestination(icon: Icon(Icons.design_services_outlined), label: 'Create'),
                 NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Studio'),
                 NavigationDestination(icon: Icon(Icons.layers_outlined), label: 'Build'),
                 NavigationDestination(icon: Icon(Icons.currency_rupee_rounded), label: 'Cost'),
@@ -461,9 +516,9 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildSynthesisOverlay(AppColors c) {
     const labels = [
-      'Checking plot setbacks & wall thicknesses',
+      'Deducting exact brick + plaster wall thickness',
       'Generating 3 live 2D/3D floor layouts',
-      'Drawing doors, windows, OTS & RCC grid',
+      'Enforcing ground-only parking & shop rules',
       'Computing foundation, bricks & 2026 BOQ',
     ];
     return Material(
@@ -482,7 +537,7 @@ class _HomeShellState extends State<HomeShell> {
               ),
               const SizedBox(height: 12),
               Text('Synthesizing live structure…', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-              Text('Aavaas AI v3.0 · ARD Corp', style: TextStyle(fontSize: 11.5, color: c.textMuted)),
+              Text('Aavaas AI v4.0 · ARD Corp', style: TextStyle(fontSize: 11.5, color: c.textMuted)),
               const SizedBox(height: 14),
               ...List.generate(labels.length, (i) {
                 final done = _synthStep > i;
